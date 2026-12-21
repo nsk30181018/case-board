@@ -1,6 +1,6 @@
 # Case Board
 
-A shared board for two litigators. It’s one self-contained web page (`index.html`), with no outside libraries, fonts or servers.
+A litigation board for one person to keep up, with a Monday digest email for the colleague you work with. It’s one self-contained web page (`index.html`), with no outside libraries, fonts or servers. It’s built to run as a Claude artifact, where it saves to your Claude account and is the same board on every device where you’re signed in.
 
 - **Home:** what’s due across every case in the next three weeks, topics to discuss, a two-week calendar with travel, what each of you has on the side (so you can see who has room), non-client work, and staffing.
 - **Cases:** each case or matter at a glance: due next, live issues, upcoming assignments, and what you’ve put off.
@@ -17,34 +17,39 @@ A shared board for two litigators. It’s one self-contained web page (`index.ht
   - every move in order, side by side (we in blue, they in red), each with its position, support, whether it answered the other side, and its source (link or pasted text)
   - Resolved: yes or no, and how
 - **Calendar:** month view and the next 30 days.
+- **Monday digest:** the weekly email for your colleague.
+  - **Before you send** lists what looks stale so the email is right: past dates and assignments not ticked off, overdue non-client work, disputes with no move in three weeks, put-off items due for a second look, and cases with nothing scheduled ahead. Tick things off right there.
+  - **The email:** overdue items, this week, next week, what changed since the last digest (dates moved, new and resolved issues, finished work, new moves in each dispute), where each open dispute stands, topics to discuss, staffing, and who’s away.
+  - Add a note at the top, or have Claude draft one. Then **Copy email** and paste it into Outlook (the formatting comes with it), or **Save as Outlook draft** for a file that opens as a ready-to-send draft in Outlook for Windows.
+  - **Mark as sent** so next week’s “what changed” starts from there. Home reminds you when a week has gone by.
 
 The sample cases are made up. Remove them from **Backup & settings** when you’re ready.
 
-## Install on an iPad (GitHub Pages)
+## Set it up in Claude (for example, on a work account)
 
-1. In this repository, go to **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, branch `main`, folder `/ (root)`, and save.
-2. After a minute, open the site address GitHub shows (`https://<your-username>.github.io/<repo>/`) in **Safari** on the iPad.
-3. Tap **Share → Add to Home Screen**. Case Board opens full screen and works offline.
+An artifact made on one Claude account can’t be moved to a separate organization’s account, so you carry the file over:
 
-**Where the data lives:** in that browser on that device, and nowhere else. Nothing is sent to a server. The Home Screen app keeps its own storage, separate from Safari tabs. To move data between devices or people, use **Backup & settings → Save a backup** and **Restore**.
+1. Download `index.html` from this repository (open it on GitHub, then **Download raw file**).
+2. In a chat on the account you want to use, attach `index.html` and ask:
 
-The site itself is public if the repository is public, but it ships no client data. Anything you type stays on your device.
+> Publish this file as an artifact, unchanged, titled “Case Board”. Then declare these capabilities on it: `{"db": {}, "downloads": {}, "sample": {"images": true}, "ui": {"claims": "all"}}`.
 
-## Use it as a Claude artifact (for example, on a work account)
+3. Open the artifact and choose your names. Pin it or bookmark its link so it’s one tap away on Monday mornings.
 
-As an artifact, the board can be shared: everyone you share it with as a Contributor or Editor sees and edits the same board, and the Claude features turn on:
+The board isn’t meant to be shared: you keep it, and the Monday digest is how your colleague hears what’s going on. With the capabilities above, the Claude features turn on:
 
 - **Ask Claude** on a case. Claude answers from that case’s tracker only.
 - **Draft with Claude** on a dispute. Claude fills in the next move from a pasted email or letter, or drafts the plain-English summary.
 - **Read with Claude** when pasting a schedule, including docket screenshots.
+- **Draft the note with Claude** on the Monday digest.
 
-To set it up, upload `index.html` to a Claude chat in that account and ask:
+**Updating it later:** attach the new `index.html` in a chat on that account and ask Claude to update the existing Case Board artifact with it, unchanged. Updating the same artifact keeps your data; publishing a new one starts an empty board.
 
-> Publish this file as an artifact, unchanged, titled “Case Board”. Then declare these capabilities on it: `{"db": {}, "sample": {"images": true}, "downloads": true, "ui": {"claims": "all"}}`.
+The board starts empty apart from optional sample cases, so client information exists only in the account where you enter it. Check your firm’s policies before putting client information into any tool.
 
-Then use Claude’s **Share** button to add your colleague.
+## Other ways to run it
 
-An artifact made on one Claude account can’t be moved to a separate organization’s account, so carrying this file over is how you get it there. The board starts empty apart from optional sample cases, so client information exists only in the account where you enter it. Check your firm’s policies before putting client information into any tool.
+Opened as a plain web page (for example, on GitHub Pages, which needs a public repository or a paid GitHub plan), the board saves in that browser on that device only, with no sync between devices. Use **Backup & settings → Save a backup** and **Restore** to move data. On an iPad, open the Pages address in Safari and tap **Share → Add to Home Screen**; it then opens full screen and works offline.
 
 ## Files
 

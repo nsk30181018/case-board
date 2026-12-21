@@ -3,8 +3,8 @@
   Case Board: one self-contained file, no outside dependencies.
   As a Claude artifact, declare these capabilities after publishing:
     {"db": {}, "sample": {"images": true}, "downloads": true, "ui": {"claims": "all"}}
-  db = shared storage for everyone the artifact is shared with; sample = "Ask Claude" and
-  "Draft with Claude"; downloads = backups. Anywhere else (e.g. GitHub Pages) it saves to
+  db = storage that follows the owner across devices; sample = “Ask Claude” and
+  “Draft with Claude”; downloads = backups and Outlook drafts. Anywhere else (e.g. GitHub Pages) it saves to
   this browser’s local storage and can be installed to the iPad Home Screen.
 -->
 <html lang="en">
@@ -12,7 +12,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Case Board</title>
-<meta name="claude:search" content="A two-person litigation board. The home page pulls upcoming deadlines from every case, topics to discuss, travel, who has capacity, non-client work and staffing; each case has a timeline with a change log, next deadlines, live issues, claims, theory of the case, key players, hot docs and team; each dispute is tracked in plain English through each side’s letters, emails and meet-and-confers. Like a lightweight case-management or matter-tracking dashboard.">
+<meta name="claude:search" content="A litigation case board. The home page pulls upcoming deadlines from every case, topics to discuss, travel, who has capacity, non-client work and staffing; each case has a timeline with a change log, live issues, claims, theory of the case, key players, hot docs and team; each dispute is tracked in plain English through each side’s letters and meet-and-confers. A Monday digest page builds a weekly status email for a colleague and flags stale items. Like a lightweight case-management dashboard.">
 <meta name="theme-color" content="#141312">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -112,6 +112,19 @@ h1 .dot{margin-right:12px;vertical-align:.12em}
 .row.wrap{flex-wrap:wrap}
 .sp{flex:1}
 .mark{background:linear-gradient(100deg,transparent .12em,var(--hlbg) .18em,var(--hlbg) calc(100% - .18em),transparent calc(100% - .12em));padding:0 .3em;margin:0 -.15em;border-radius:.2em;color:inherit;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.dgrid{display:grid;gap:16px;align-items:start}
+@container (min-width:900px){.dgrid{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
+.dopts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0;font-size:14px;font-weight:650;color:var(--ink2)}
+.dopts input{min-height:42px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:16px;background:var(--panel);color:var(--ink)}
+.demail .field{margin:12px 0}
+.demail .field .row{margin-top:2px}
+.subj{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line2)}
+.subj b{flex:1 1 220px}
+.mail{background:#fff;color:#1f1d1a;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;color-scheme:light}
+.dacts{margin:14px 0 8px}
+a.txt{text-decoration:none;color:var(--ink)}
+a.banner.nudge{text-decoration:none;color:var(--ink2)}
+a.banner.nudge b{color:var(--ink);text-decoration:underline}
 .sample-note{font-size:14px;color:var(--muted);margin:0 0 10px}
 .sample-note a{color:var(--ink2);font-weight:650}
 
@@ -541,6 +554,7 @@ const ICONS = {
   down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   up: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
   alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   paste: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>',
 };
 const ICON = n => raw(`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`);
@@ -562,7 +576,7 @@ const CLAIM_STATUS = ['Live', 'Dismissed', 'Withdrawn', 'Resolved'];
 const COLORS = ['#2348a8', '#c8371e', '#2f7a54', '#7a4bb3', '#b7791f', '#0f7c8c', '#a0336f', '#57534e'];
 const SECTIONS = [['glance', 'At a glance'], ['timeline', 'Timeline'], ['disputes', 'Disputes'], ['claims', 'Claims'], ['theory', 'Theory of the case'], ['players', 'Key players'], ['hotdocs', 'Hot docs'], ['team', 'Our team & staffing']];
 const MATTER_SECTIONS = ['glance', 'timeline', 'disputes', 'players', 'hotdocs', 'team'];
-const DEFAULT_SETTINGS = { me: 'Me', partner: 'Partner', startedAt: '', lastBackup: '' };
+const DEFAULT_SETTINGS = { me: 'Me', partner: 'Partner', startedAt: '', lastBackup: '', lastDigest: '', digestLog: [] };
 
 /* ---------- state ---------- */
 const blank = () => ({ settings: { ...DEFAULT_SETTINGS }, ...Object.fromEntries(COLLS.map(c => [c, []])) });
@@ -760,7 +774,7 @@ let route = { name: 'home' }, lastRouteKey = '', renderQueued = false, deferRend
 function parseRoute() {
   const h = location.hash.slice(1);
   let m;
-  if (['cases', 'calendar', 'data'].includes(h)) return { name: h };
+  if (['cases', 'calendar', 'digest', 'data'].includes(h)) return { name: h };
   if ((m = h.match(/^case-([A-Za-z0-9]+)$/))) return { name: 'case', id: m[1] };
   if ((m = h.match(/^docs-([A-Za-z0-9]+)$/))) return { name: 'docs', id: m[1] };
   if ((m = h.match(/^dispute-([A-Za-z0-9]+)$/))) return { name: 'dispute', id: m[1] };
@@ -809,11 +823,12 @@ function view() {
     case 'docs': return viewDocs();
     case 'dispute': return viewDispute();
     case 'calendar': return viewCalendar();
+    case 'digest': return viewDigest();
     case 'data': return viewData();
     default: return viewHome();
   }
 }
-const NAV = [['home', 'Home', 'home'], ['cases', 'Cases', 'cases'], ['calendar', 'Calendar', 'cal'], ['data', 'Backup & settings', 'data']];
+const NAV = [['home', 'Home', 'home'], ['cases', 'Cases', 'cases'], ['calendar', 'Calendar', 'cal'], ['digest', 'Monday digest', 'mail'], ['data', 'Backup & settings', 'data']];
 function renderNav() {
   const cur = ['case', 'docs', 'dispute'].includes(route.name) ? 'cases' : route.name;
   const cid = route.name === 'dispute' ? S.disputes.find(d => d.id === route.id)?.caseId : route.id;
@@ -823,9 +838,9 @@ function renderNav() {
     ${ready ? html`<div class="side-h"><span>Active cases</span><button class="icon-btn sm" data-act="edit" data-form="case" aria-label="New case or matter">${ICON('plus')}</button></div>
     ${activeCases().map(c => html`<a class="nav sub" href="#case-${c.id}" aria-current="${cid === c.id ? 'page' : 'false'}"><i class="dot" style="--c:${c.color}"></i><span>${c.short || c.name}</span></a>`)}` : ''}
   </nav>`.s;
-  tabbar.innerHTML = NAV.map(([k, l, ic]) => html`<a href="#${k}" aria-current="${cur === k ? 'page' : 'false'}">${ICON(ic)}<span>${k === 'data' ? 'Backup' : l}</span></a>`.s).join('');
+  tabbar.innerHTML = NAV.map(([k, l, ic]) => html`<a href="#${k}" aria-current="${cur === k ? 'page' : 'false'}">${ICON(ic)}<span>${k === 'data' ? 'Backup' : k === 'digest' ? 'Digest' : l}</span></a>`.s).join('');
   const st = $('#status');
-  const [cls, label] = store.mode === 'db' ? (store.error ? ['warn', 'Not syncing'] : store.readonly ? ['warn', 'View only'] : ['', 'Shared board'])
+  const [cls, label] = store.mode === 'db' ? (store.error ? ['warn', 'Not saving'] : store.readonly ? ['warn', 'View only'] : ['', 'Saved'])
     : store.mode === 'local' ? ['', inClaude ? 'This browser only' : 'On this device'] : store.mode === 'memory' ? ['off', 'Not saving'] : ['warn', 'Connecting'];
   st.className = 'status ' + cls;
   st.innerHTML = html`<i></i><span>${label}</span>`.s;
@@ -872,7 +887,7 @@ async function saveFile(name, text) {
     showText('Copy this', 'Saving files isn’t available here, so copy the text and keep it somewhere safe (a note, a file, an email to yourself).', text);
     return false;
   }
-  const type = name.endsWith('.json') ? 'application/json' : 'text/markdown';
+  const type = name.endsWith('.json') ? 'application/json' : name.endsWith('.eml') ? 'message/rfc822' : 'text/markdown';
   try {
     const file = new File([text], name, { type });
     const touch = navigator.maxTouchPoints > 1;
@@ -902,10 +917,10 @@ const notFound = msg => html`<section class="panel"><h1>Not here</h1><p>${msg}</
 
 function banners(onData = false) {
   const out = [];
-  if (store.readonly) out.push(html`<div class="banner">You can view this board but not change it. Ask its owner for Contributor access to edit.</div>`);
+  if (store.readonly) out.push(html`<div class="banner">You can view this board but not change it.</div>`);
   if (store.error) out.push(html`<div class="banner warn">${ICON('alert')}<span>${store.error}</span></div>`);
   if (store.mode === 'memory') out.push(html`<div class="banner warn">${ICON('alert')}<span>This copy can’t save. Changes disappear when you close it — use <a href="#data">Backup</a> to keep them.</span></div>`);
-  if (store.mode === 'local' && inClaude && !onData) out.push(html`<div class="banner">${ICON('alert')}<span>Saved in this browser only, and not shared. <a href="#data">Why?</a></span></div>`);
+  if (store.mode === 'local' && inClaude && !onData) out.push(html`<div class="banner">${ICON('alert')}<span>Saved in this browser only, so it won’t follow you to other devices. <a href="#data">Why?</a></span></div>`);
   else if (store.mode === 'local' && !onData && hasData() && (!S.settings.lastBackup || (Date.now() - new Date(S.settings.lastBackup)) > 14 * 864e5))
     out.push(html`<div class="banner">${ICON('alert')}<span>Your board lives only on this device. <a href="#data">Save a backup</a> now and then.</span></div>`);
   return out;
@@ -917,16 +932,16 @@ function viewLoading() {
 function viewWelcome() {
   return html`<section class="panel welcome">
     <h1>Set up your board</h1>
-    <p class="sub">One page for the two of you: what’s due across your cases, what to talk about, who has room, and how each dispute is playing out.</p>
+    <p class="sub">One page for your cases: what’s due, what to talk about, who has room, how each dispute is playing out, and a Monday digest email for the colleague you work with.</p>
     <div class="field"><label for="su-me">Your name</label><input id="su-me" data-focus="su-me" value="${drafts['su-me'] || ''}" placeholder="e.g. Sam" autocomplete="given-name"></div>
-    <div class="field"><label for="su-pt">Who you’re sharing it with</label><input id="su-pt" data-focus="su-pt" value="${drafts['su-pt'] || ''}" placeholder="e.g. Alex"></div>
+    <div class="field"><label for="su-pt">The colleague you work with</label><input id="su-pt" data-focus="su-pt" value="${drafts['su-pt'] || ''}" placeholder="e.g. Alex"></div>
     <div class="row"><button class="btn primary" data-act="setup" data-mode="sample">Start with sample cases</button><button class="btn" data-act="setup" data-mode="empty">Start empty</button></div>
     <p class="hint" style="margin-top:16px">${modeText()}</p>
   </section>`;
 }
 function modeText() {
-  if (store.mode === 'db') return 'Saved to this artifact. Everyone you share it with as a Contributor or Editor sees and edits the same board.';
-  if (store.mode === 'local' && inClaude) return 'Saved in this browser only. This copy of the artifact isn’t set up for shared storage, so nothing here reaches anyone else.';
+  if (store.mode === 'db') return 'Saved with this artifact in your Claude account, so it’s the same board on any device where you’re signed in.';
+  if (store.mode === 'local' && inClaude) return 'Saved in this browser only. Storage isn’t turned on for this copy of the artifact, so the board won’t follow you to other devices.';
   if (store.mode === 'local') return 'Saved in this browser on this device. Nothing is sent anywhere.';
   return 'This copy can’t save anything — changes disappear when you close it.';
 }
@@ -951,6 +966,7 @@ function viewHome() {
     <h1>${meName()} &amp; ${ptName()}</h1>
     <p class="sub">${fmtLong(t)} · ${plural(soon, 'date')} in the next two weeks · ${plural(topics, 'topic')} to discuss</p>
   </section>
+  ${hasData() && digestDue() ? html`<a class="banner nudge" href="#digest">${ICON('mail')}<span>${parseYmd(today()).getDay() === 1 ? 'It’s Monday. ' : ''}${ptName()}’s digest ${S.settings.lastDigest ? 'was last sent ' + ago(S.settings.lastDigest) : 'hasn’t gone out yet'}. <b>Build this week’s</b></span></a>` : ''}
   ${hasSample() ? html`<p class="sample-note">Showing made-up sample cases. <a href="#data">Remove them</a> when you’re ready.</p>` : ''}
   <section class="panel nextup">
     <header><h2>Next up across our cases</h2><a class="btn sm" href="#calendar">${ICON('cal')}Calendar</a></header>
@@ -1372,7 +1388,7 @@ function viewData() {
   <header class="phead"><div><h1>Backup &amp; settings</h1><p class="sub">${modeText()}</p></div></header>
   <div class="grid">
     <section class="panel"><header><h2>Names</h2><button class="btn sm" data-act="edit" data-form="names">${ICON('edit')}Edit</button></header>
-      <p style="margin:0">You: <b>${meName()}</b><br>Shared with: <b>${ptName()}</b></p></section>
+      <p style="margin:0">You: <b>${meName()}</b><br>Your colleague: <b>${ptName()}</b></p></section>
     <section class="panel"><header><h2>Back up or move your board</h2></header>
       <p class="hint">${S.settings.lastBackup ? 'Last backup ' + ago(S.settings.lastBackup) + '.' : 'No backup yet.'} A backup is one file with everything on this board — keep it somewhere your firm allows.</p>
       <div class="row wrap"><button class="btn primary" data-act="exportData">${ICON('down')}Save a backup</button><button class="btn" data-act="copyData">${ICON('copy')}Copy as text</button></div>
@@ -1383,13 +1399,210 @@ function viewData() {
       <p class="hint">Three made-up cases that show how the pieces fit together. Removing them leaves your own data alone.</p>
       ${hasSample() ? html`<button class="btn" data-act="removeSample">Remove sample cases</button>` : html`<button class="btn" data-act="loadSample">Load sample cases</button>`}</section>
     ${inClaude ? html`<section class="panel"><header><h2>Using this in Claude</h2></header><ol class="steps-list">
-        <li>${store.mode === 'db' ? 'This board saves to the artifact itself.' : 'Shared saving is off for this copy. Ask Claude to declare the db capability on it.'} Share it from Claude’s Share button; people need Contributor access or above to edit.</li>
-        <li>“Ask Claude” and “Draft with Claude” run on each viewer’s own Claude account and see only this board.</li>
+        <li>${store.mode === 'db' ? 'This board saves to the artifact in your Claude account. Open it on any device where you’re signed in and you’ll see the same board.' : 'Storage is off for this copy, so the board is saved in this browser only. Ask Claude to turn on the artifact’s db capability.'}</li>
+        <li>The board isn’t shared with anyone. The Monday digest is how your colleague hears what’s going on.</li>
+        <li>“Ask Claude” and “Draft with Claude” run on your Claude account and see only this board.</li>
         <li>Links to SharePoint, Opus 2 and other systems open in your browser; this board doesn’t store those documents.</li></ol></section>`
     : html`<section class="panel"><header><h2>Install on your iPad</h2></header><ol class="steps-list">
         <li>Open this page in Safari.</li><li>Tap Share, then <b>Add to Home Screen</b>.</li><li>Open Case Board from the Home Screen. It runs full screen and works offline.</li></ol>
         <p class="hint" style="margin-top:10px">The Home Screen app keeps its own data, separate from Safari’s. Everything stays on the device — use backups to move it.</p></section>`}
-    <section class="panel"><header><h2>Start over</h2></header><p class="hint">Deletes every case, dispute and list${store.mode === 'db' ? ' — for everyone this board is shared with' : ' on this device'}.</p><button class="btn danger" data-act="eraseAll">Erase everything</button></section>
+    <section class="panel"><header><h2>Start over</h2></header><p class="hint">Deletes every case, dispute and list${store.mode === 'db' ? ' on this board' : ' on this device'}.</p><button class="btn danger" data-act="eraseAll">Erase everything</button></section>
+  </div>`;
+}
+
+/* =====================================================================
+   Monday digest: the weekly email for your colleague, and a check for
+   stale items to tidy before it goes
+   ===================================================================== */
+const dig = { since: '' };
+const isPt = w => !!w && w.trim().toLowerCase() === ptName().trim().toLowerCase();
+const clip = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };
+function weekStart() {             // Monday of the digest’s week; on a weekend, the coming Monday
+  const dow = parseYmd(today()).getDay();
+  return addDays(today(), dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow);
+}
+const digestSince = () => dig.since || (S.settings.lastDigest ? ymd(new Date(S.settings.lastDigest)) : addDays(today(), -7));
+const digestDue = () => { const l = S.settings.lastDigest; return !l || Date.now() - new Date(l) > 6 * 864e5; };
+
+function staleItems() {
+  const t = today(), out = { dates: [], asg: [], nc: [], quiet: [], revisit: [], empty: [] };
+  for (const c of activeCases()) {
+    for (const e of c.timeline) if (e.date && e.date < t && !e.done) out.dates.push({ c, e });
+    for (const a of c.assignments) if (a.due && a.due < t && !a.done) out.asg.push({ c, a });
+    for (const p of c.putoff) if (p.until && p.until <= t) out.revisit.push({ c, p });
+    if (!c.timeline.some(e => e.date && e.date >= t && !e.done)) out.empty.push(c);
+    for (const d of disputesOf(c.id)) {
+      if (d.stage === 'Resolved') continue;
+      const last = exchangesOf(d.id).at(-1);
+      const ref = last ? (last.date || (last.createdAt ? ymd(new Date(last.createdAt)) : '')) : (d.createdAt ? ymd(new Date(d.createdAt)) : '');
+      if (ref && daysUntil(ref) <= -21) out.quiet.push({ c, d, days: -daysUntil(ref) });
+    }
+  }
+  for (const x of S.nonclient) if (x.due && x.due < t && !x.done) out.nc.push(x);
+  out.dates.sort((a, b) => byDate(a.e, b.e)); out.asg.sort((a, b) => byDue(a.a, b.a));
+  out.total = out.dates.length + out.asg.length + out.nc.length + out.quiet.length + out.revisit.length + out.empty.length;
+  return out;
+}
+
+function digestData() {
+  const t = today(), wk = weekStart(), since = digestSince(), last = S.settings.lastDigest;
+  // after a digest is marked sent, count changes from that moment, so nothing is reported twice
+  const sIso = !dig.since && last ? new Date(last).toISOString() : parseYmd(since).toISOString();
+  const end1 = addDays(wk, 6), end2 = addDays(wk, 13);
+  const after = iso => !!iso && iso >= sIso;
+  const due = [];
+  for (const c of activeCases()) {
+    const cn = c.short || c.name;
+    for (const e of c.timeline) if (e.date && !e.done && e.date <= end2) due.push({ date: e.date, title: e.title, cn, who: e.owner, kind: e.kind });
+    for (const a of c.assignments) if (a.due && !a.done && a.due <= end2) due.push({ date: a.due, title: a.text, cn, who: a.who, kind: 'assignment' });
+  }
+  for (const x of S.nonclient) if (x.due && !x.done && x.due <= end2) due.push({ date: x.due, title: x.title, cn: 'Non-client', who: whoName(x.who), kind: 'nonclient' });
+  due.sort(byDate);
+  const changes = [];
+  for (const c of S.cases) {
+    const items = [], isNew = after(c.createdAt);
+    if (isNew) items.push(`New ${c.type === 'matter' ? 'matter' : 'case'} on the board`);
+    for (const e of [...c.timeline].sort(byDate)) {
+      for (const h of e.history || []) if (after(h.at)) items.push(`${e.title}: moved from ${fmtSmart(h.from)} to ${fmtSmart(h.to)}`);
+      if (!isNew && e.date && after(e.createdAt)) items.push(`New date: ${e.title}, ${fmtDow(e.date)}`);
+      if (e.done && after(e.doneAt) && ['deadline', 'filing'].includes(e.kind)) items.push(`Done: ${e.title}`);
+    }
+    for (const x of c.issues) {
+      if (!x.done && after(x.createdAt)) items.push(`${x.flag ? 'New hot issue' : 'New issue'}: ${x.text}`);
+      if (x.done && after(x.doneAt)) items.push(`Issue resolved: ${x.text}`);
+    }
+    for (const a of c.assignments) {
+      if (!a.done && after(a.createdAt)) items.push(`New assignment: ${a.text}${a.who ? ' (' + a.who + ')' : ''}${a.due ? ', due ' + fmtSmart(a.due) : ''}`);
+      if (a.done && after(a.doneAt)) items.push(`Done: ${a.text}${a.who ? ' (' + a.who + ')' : ''}`);
+    }
+    for (const d of disputesOf(c.id)) {
+      if (after(d.createdAt)) items.push(`New dispute: ${d.title}`);
+      for (const x of exchangesOf(d.id)) if (after(x.createdAt))
+        items.push(`${d.title}: ${x.party === 'we' ? 'we' : 'they'} (${(x.medium || 'move').toLowerCase()}${x.date ? ', ' + fmtSmart(x.date) : ''})${x.position ? ': ' + clip(x.position, 220) : ''}`);
+      if (d.stage === 'Resolved' && d.resolvedOn && d.resolvedOn >= since) items.push(`${d.title}: resolved${d.resolvedHow ? '. ' + clip(d.resolvedHow, 220) : ''}`);
+    }
+    if (items.length) changes.push({ cn: c.short || c.name, items });
+  }
+  const disputes = [];
+  for (const c of activeCases()) for (const d of disputesOf(c.id)) if (d.stage !== 'Resolved') {
+    const last = exchangesOf(d.id).at(-1);
+    disputes.push({ cn: c.short || c.name, d, last, ours: last?.party === 'they' });
+  }
+  disputes.sort((a, b) => (b.ours ? 1 : 0) - (a.ours ? 1 : 0));
+  const cname = id => { const c = caseById(id); return c ? c.short || c.name : ''; };
+  return {
+    wk, since, end1, subject: `Case digest: week of ${fmt(wk, { month: 'long', day: 'numeric' })}`,
+    overdue: due.filter(x => x.date < t && ['deadline', 'filing', 'assignment', 'nonclient'].includes(x.kind)),
+    thisWeek: due.filter(x => x.date >= t && x.date <= end1),
+    nextWeek: due.filter(x => x.date > end1 && x.date <= end2),
+    changes, disputes,
+    topics: S.topics.filter(x => !x.done).map(x => ({ text: x.text, cn: cname(x.caseId) })),
+    staffing: S.staffing.filter(x => x.status !== 'resolved').map(x => ({ text: x.text, cn: cname(x.caseId) })),
+    away: S.travel.filter(x => x.start && (x.end || x.start) >= t && x.start <= end2).sort((a, b) => a.start.localeCompare(b.start))
+      .map(x => ({ who: whoName(x.who), range: fmtRange(x.start, x.end), title: x.title })),
+  };
+}
+const dueText = x => `${fmtDow(x.date)} · ${x.cn}: ${x.kind === 'assignment' ? 'Assignment: ' : ''}${x.title}${x.who ? ' (' + x.who + ')' : ''}`;
+const disputeText = x => {
+  const st = x.ours ? 'our move' : x.last ? 'waiting on them' : 'nothing logged yet';
+  const last = x.last ? `. Last: ${x.last.party === 'we' ? 'us' : 'them'}, ${(x.last.medium || '').toLowerCase()}${x.last.date ? ', ' + fmtSmart(x.last.date) : ''}${x.last.position ? ': ' + trimDot(clip(x.last.position, 180)) : ''}` : '';
+  return { head: `${x.cn}: ${x.d.title}`, st, rest: `${last}${x.d.nextStep ? '. Next: ' + trimDot(x.d.nextStep) : ''}.` };
+};
+const noteParas = note => String(note || '').trim().split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+
+function digestHtml(g, note) {
+  const H = t => html`<p style="margin:18px 0 6px;font-weight:bold;font-size:15px;color:#141312">${t}</p>`;
+  const UL = items => html`<ul style="margin:0;padding:0 0 0 20px">${items}</ul>`;
+  const LI = x => html`<li style="margin:0 0 4px">${x}</li>`;
+  const who = w => w ? html` (${isPt(w) ? html`<b>${w}</b>` : w})` : '';
+  const dueLi = x => LI(html`<b>${fmtDow(x.date)}</b> · ${x.cn}: ${x.kind === 'assignment' ? 'Assignment: ' : ''}${x.title}${who(x.who)}`);
+  const txtLi = x => LI(html`${x.text}${x.cn ? html` <span style="color:#6b665e">(${x.cn})</span>` : ''}`);
+  return html`<div style="font-family:Calibri,Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;color:#1f1d1a">
+    ${noteParas(note).map(p => html`<p style="margin:0 0 10px">${p.split('\n').map((l, i) => html`${i ? raw('<br>') : ''}${l}`)}</p>`)}
+    ${g.overdue.length ? html`${H('Overdue')}${UL(g.overdue.map(dueLi))}` : ''}
+    ${H('This week')}${g.thisWeek.length ? UL(g.thisWeek.map(dueLi)) : html`<p style="margin:0">Nothing due.</p>`}
+    ${g.nextWeek.length ? html`${H('Next week')}${UL(g.nextWeek.map(dueLi))}` : ''}
+    ${g.changes.length ? html`${H('What changed since ' + fmtSmart(g.since))}${g.changes.map(ch => html`<p style="margin:8px 0 2px"><b>${ch.cn}</b></p>${UL(ch.items.map(LI))}`)}` : ''}
+    ${g.disputes.length ? html`${H('Open disputes')}${UL(g.disputes.map(x => { const p = disputeText(x); return LI(html`${p.head}: ${x.ours ? html`<b>${p.st}</b>` : p.st}${p.rest}`); }))}` : ''}
+    ${g.topics.length ? html`${H('To discuss')}${UL(g.topics.map(txtLi))}` : ''}
+    ${g.staffing.length ? html`${H('Staffing')}${UL(g.staffing.map(txtLi))}` : ''}
+    ${g.away.length ? html`${H('Away')}${UL(g.away.map(x => LI(html`${x.who}: ${x.range}, ${x.title}`)))}` : ''}
+  </div>`;
+}
+function digestText(g, note) {
+  const L = [];
+  const sec = (title, lines) => { if (lines.length) L.push('', title, ...lines.map(l => '- ' + l)); };
+  for (const p of noteParas(note)) L.push(p, '');
+  if (L.length) L.pop();
+  sec('Overdue', g.overdue.map(dueText));
+  L.push('', 'This week', ...(g.thisWeek.length ? g.thisWeek.map(x => '- ' + dueText(x)) : ['Nothing due.']));
+  sec('Next week', g.nextWeek.map(dueText));
+  if (g.changes.length) { L.push('', 'What changed since ' + fmtSmart(g.since)); for (const ch of g.changes) L.push(ch.cn, ...ch.items.map(i => '- ' + i)); }
+  sec('Open disputes', g.disputes.map(x => { const p = disputeText(x); return `${p.head}: ${p.st}${p.rest}`; }));
+  sec('To discuss', g.topics.map(x => x.text + (x.cn ? ` (${x.cn})` : '')));
+  sec('Staffing', g.staffing.map(x => x.text + (x.cn ? ` (${x.cn})` : '')));
+  sec('Away', g.away.map(x => `${x.who}: ${x.range}, ${x.title}`));
+  return L.join('\n').replace(/^\n+/, '');
+}
+
+/* ---------- clipboard with formatting, and an Outlook draft file ---------- */
+async function copyRich(htmlStr, text, okMsg) {
+  try {
+    if (window.ClipboardItem && navigator.clipboard?.write) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([htmlStr], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+      toast(okMsg); return true;
+    }
+  } catch { /* fall back to plain text */ }
+  return copyText(text, okMsg + ' (as plain text)');
+}
+function b64utf8(s) {
+  const b = new TextEncoder().encode(s); let bin = '';
+  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function emlFile(subject, text, htmlBody) {
+  const bd = 'cb-' + uid(), wrap = s => s.replace(/.{76}/g, '$&\r\n');
+  return ['X-Unsent: 1', `Subject: =?UTF-8?B?${b64utf8(subject)}?=`, 'MIME-Version: 1.0', `Content-Type: multipart/alternative; boundary="${bd}"`, '',
+    `--${bd}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(b64utf8(text)), '',
+    `--${bd}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    wrap(b64utf8(`<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${htmlBody}</body></html>`)), '',
+    `--${bd}--`, ''].join('\r\n');
+}
+
+/* ---------- the page ---------- */
+function staleHtml(st) {
+  const grp = (title, items) => items.length ? html`<h3 class="sh">${title} <span class="count">${items.length}</span></h3><ul class="list">${items}</ul>` : '';
+  const cn = c => c.short || c.name;
+  return html`
+  ${grp('Past dates not ticked off', st.dates.map(({ c, e }) => html`<li class="item">${chk({ cid: c.id, sub: 'timeline', id: e.id }, false)}<button class="txt" data-act="edit" data-form="event" data-cid="${c.id}" data-id="${e.id}"><span>${e.title}</span><span class="meta">${cn(c)} · ${fmtSmart(e.date)}</span></button></li>`))}
+  ${grp('Overdue assignments', st.asg.map(({ c, a }) => html`<li class="item">${chk({ cid: c.id, sub: 'assignments', id: a.id }, false)}<button class="txt" data-act="edit" data-form="assignment" data-cid="${c.id}" data-id="${a.id}"><span>${a.text}</span><span class="meta">${cn(c)}${a.who ? ' · ' + a.who : ''} · due ${fmtSmart(a.due)}</span></button></li>`))}
+  ${grp('Overdue non-client work', st.nc.map(x => html`<li class="item">${chk({ coll: 'nonclient', id: x.id }, false)}<button class="txt" data-act="edit" data-form="nonclient" data-id="${x.id}"><span>${x.title}</span><span class="meta">${whoName(x.who)} · due ${fmtSmart(x.due)}</span></button></li>`))}
+  ${grp('Disputes gone quiet', st.quiet.map(({ c, d, days }) => html`<li class="item"><a class="txt" href="#dispute-${d.id}"><span>${d.title}</span><span class="meta">${cn(c)} · no move in ${days} days. Still live?</span></a><a class="linkbtn" href="#dispute-${d.id}">Open</a></li>`))}
+  ${grp('Time to revisit', st.revisit.map(({ c, p }) => html`<li class="item"><button class="txt" data-act="edit" data-form="putoff" data-cid="${c.id}" data-id="${p.id}"><span>${p.text}</span><span class="meta">${cn(c)} · revisit ${fmtSmart(p.until)}</span></button><button class="linkbtn" data-act="pickUp" data-cid="${c.id}" data-id="${p.id}">Pick up</button></li>`))}
+  ${grp('Nothing scheduled ahead', st.empty.map(c => html`<li class="item"><a class="txt" href="#case-${c.id}"><span>${c.name}</span><span class="meta">No upcoming dates. Add the next one?</span></a><a class="linkbtn" href="#case-${c.id}">Open</a></li>`))}`;
+}
+function viewDigest() {
+  const g = digestData(), st = staleItems(), note = drafts['digest-note'] || '', last = S.settings.lastDigest;
+  return html`${banners()}
+  <header class="phead"><div><h1>Monday digest</h1>
+    <p class="sub">The weekly email for ${ptName()}: what’s due and who has it, what changed, and where each dispute stands. ${last ? 'Last sent ' + ago(last) + '.' : 'Not sent yet.'}</p></div></header>
+  <div class="dgrid">
+    <section class="panel dcheck">
+      <header><h2>Before you send</h2><span class="count">${st.total}</span></header>
+      <p class="hint">Tick off what’s done and clear what’s stale, so the email is right.</p>
+      ${st.total ? staleHtml(st) : html`<p class="empty">All clear. Nothing looks stale.</p>`}
+    </section>
+    <section class="panel demail">
+      <header><h2>The email</h2></header>
+      <div class="dopts"><label for="dg-since">Changes since</label><input type="date" id="dg-since" data-chg="digestSince" value="${g.since}"></div>
+      <div class="field"><label for="dg-note">Note at the top (optional)</label>
+        <textarea id="dg-note" data-focus="digest-note" data-live="digest" rows="3" placeholder="Hi ${ptName()}, …">${note}</textarea>
+        ${AI ? html`<div class="row"><button class="btn sm" data-act="digestNoteAI" ${aiBusy.digest ? 'disabled' : ''}>${ICON('spark')}${aiBusy.digest ? 'Drafting…' : 'Draft the note with Claude'}</button></div>` : ''}</div>
+      <div class="subj"><span class="meta">Subject</span><b>${g.subject}</b><button class="btn sm" data-act="copySubject">${ICON('copy')}Copy</button></div>
+      <div class="mail" id="digest-preview">${digestHtml(g, note)}</div>
+      <div class="row wrap dacts"><button class="btn primary" data-act="copyDigest">${ICON('copy')}Copy email</button><button class="btn" data-act="saveDigest">${ICON('down')}Save as Outlook draft</button><button class="btn" data-act="markSent">${ICON('mail')}Mark as sent</button></div>
+      <p class="hint">Copy the email and paste it into a new Outlook message; the formatting comes with it. “Save as Outlook draft” makes a file that opens as a ready-to-send draft in Outlook for Windows. Once it’s gone, mark it as sent so next week’s changes start from today.</p>
+    </section>
   </div>`;
 }
 
@@ -1411,6 +1624,7 @@ function listForm(a, { noun, list, fields, defaults = {}, after, intro }) {
     title: (it ? 'Edit ' : 'New ') + noun, intro, fields,
     values: it ? { ...it } : { ...defaults },
     onSave: v => {
+      if ('done' in v && !!v.done !== !!it?.done) v.doneAt = v.done ? nowIso() : '';
       if (it) Object.assign(it, v, { updatedAt: nowIso() });
       else list().push({ id: uid(), createdAt: nowIso(), ...defaults, ...v });
       after?.(it, v);
@@ -1421,7 +1635,7 @@ function listForm(a, { noun, list, fields, defaults = {}, after, intro }) {
 const subForm = (a, sub, noun, fields, defaults = {}, intro) => caseById(a.cid) ? listForm(a, { noun, list: () => caseById(a.cid)?.[sub], fields, defaults, intro }) : null;
 
 const FORMS = {
-  names: () => ({ title: 'Names', fields: [{ k: 'me', label: 'Your name', req: 1 }, { k: 'partner', label: 'Who you share this board with', req: 1 }], values: S.settings, onSave: v => Object.assign(S.settings, v) }),
+  names: () => ({ title: 'Names', fields: [{ k: 'me', label: 'Your name', req: 1 }, { k: 'partner', label: 'The colleague you work with', req: 1, hint: 'Their name goes on the Monday digest and in who has room.' }], values: S.settings, onSave: v => Object.assign(S.settings, v) }),
   topic: a => listForm(a, { noun: 'topic', list: () => S.topics, defaults: { done: false, caseId: '' }, fields: [
     { k: 'text', label: 'Topic', type: 'textarea', rows: 2, req: 1 }, { k: 'caseId', label: 'Case', type: 'select', options: caseOpts() },
     { k: 'notes', label: 'Notes', type: 'textarea', rows: 3 }, { k: 'done', label: 'Discussed', type: 'check' }] }),
@@ -1877,7 +2091,7 @@ function parseBackup(text) {
 }
 async function restore(data) {
   const n = data.cases.length;
-  if (hasData() && !await confirmDlg(`Replace everything on this board with the backup (${plural(n, 'case')})?${store.mode === 'db' ? ' Everyone this board is shared with will see the change.' : ''}`, 'Replace')) return;
+  if (hasData() && !await confirmDlg(`Replace everything on this board with the backup (${plural(n, 'case')})?`, 'Replace')) return;
   S = data;
   S.settings.startedAt ||= nowIso();
   commit();
@@ -1902,13 +2116,13 @@ function sampleData() {
   const d = n => addDays(today(), n);
   const at = n => new Date(Date.now() - n * 864e5).toISOString();
   const id = uid, mk = o => ({ id: id(), createdAt: nowIso(), sample: true, ...o });
-  const ev = (n, title, phase, kind, o = {}) => newEvent({ date: n == null ? '' : d(n), title, phase, kind, done: n != null && n < 0, ...o });
+  const ev = (n, title, phase, kind, o = {}) => newEvent({ date: n == null ? '' : d(n), title, phase, kind, done: n != null && n < 0, createdAt: at(40), ...o });
   const out = Object.fromEntries(COLLS.map(c => [c, []]));
 
   /* Case A: full tracker, deep in discovery */
   const a = fixCase(mk({
     type: 'case', name: 'Calloway Foods v. Pinecrest Logistics', short: 'Calloway', client: 'Calloway Foods', adverse: 'Pinecrest Logistics', oc: 'Hollis Reyna LLP',
-    court: 'S.D.N.Y.', caseNo: '1:26-cv-04417', judge: 'Hon. R. Alvarez', phase: 'Discovery', color: COLORS[0],
+    court: 'S.D.N.Y.', caseNo: '1:26-cv-04417', judge: 'Hon. R. Alvarez', phase: 'Discovery', color: COLORS[0], createdAt: at(60),
     timeline: [
       ev(-210, 'Complaint filed', 'Pleadings', 'filing'),
       ev(-170, 'Answer and counterclaim filed', 'Pleadings', 'filing'),
@@ -1917,10 +2131,10 @@ function sampleData() {
       ev(-126, 'Initial disclosures due', 'Discovery', 'deadline', { source: 'Scheduling Order ¶2' }),
       ev(-30, 'Deadline to amend pleadings', 'Discovery', 'deadline', { source: 'Scheduling Order ¶3' }),
       ev(6, 'Second-level privilege review complete', 'Discovery', 'deadline', { owner: 'Priya' }),
-      ev(9, 'Substantial completion of document production', 'Discovery', 'deadline', { flag: true, owner: 'Sam', source: 'Amended Scheduling Order ¶1', history: [{ at: at(12), from: d(-5), to: d(9) }] }),
+      ev(9, 'Substantial completion of document production', 'Discovery', 'deadline', { flag: true, owner: 'Sam', source: 'Amended Scheduling Order ¶1', history: [{ at: at(3), from: d(-5), to: d(9) }] }),
       ev(16, 'Deposition of Marcus Hale (Pinecrest COO)', 'Discovery', 'hearing', { owner: 'Jordan' }),
       ev(23, 'Privilege logs exchanged', 'Discovery', 'deadline', { owner: 'Priya' }),
-      ev(68, 'Fact discovery closes', 'Discovery', 'deadline', { flag: true, source: 'Amended Scheduling Order ¶2', history: [{ at: at(12), from: d(40), to: d(68) }] }),
+      ev(68, 'Fact discovery closes', 'Discovery', 'deadline', { flag: true, source: 'Amended Scheduling Order ¶2', history: [{ at: at(3), from: d(40), to: d(68) }] }),
       ev(96, 'Opening expert reports due', 'Discovery', 'deadline'),
       ev(124, 'Rebuttal expert reports due', 'Discovery', 'deadline'),
       ev(152, 'Expert discovery closes', 'Discovery', 'deadline'),
@@ -1929,14 +2143,15 @@ function sampleData() {
       ev(null, 'Trial begins', 'Trial', 'hearing'),
     ],
     issues: [
-      { id: id(), text: 'Pinecrest’s production is missing the March temperature logs', flag: true, done: false, notes: 'See the “Temperature log gaps” dispute.' },
-      { id: id(), text: 'Client wants a settlement read before the Hale deposition', flag: false, done: false, notes: '' },
-      { id: id(), text: 'Confirm the court reporter for the Hale deposition', flag: false, done: true, notes: '' },
+      { id: id(), text: 'Pinecrest’s production is missing the March temperature logs', flag: true, done: false, notes: 'See the “Temperature log gaps” dispute.', createdAt: at(30) },
+      { id: id(), text: 'Client wants a settlement read before the Hale deposition', flag: false, done: false, notes: '', createdAt: at(2) },
+      { id: id(), text: 'Confirm the court reporter for the Hale deposition', flag: false, done: true, notes: '', createdAt: at(20), doneAt: at(2) },
     ],
     assignments: [
-      { id: id(), text: 'Second-level privilege calls on the custodian set', who: 'Priya', due: d(6), done: false, notes: '' },
-      { id: id(), text: 'Hale deposition outline, first draft', who: 'Jordan', due: d(10), done: false, notes: '' },
-      { id: id(), text: 'Damages model inputs to the expert', who: 'Jordan', due: d(30), done: false, notes: '' },
+      { id: id(), text: 'Send the client the deposition prep schedule', who: 'Jordan', due: d(-2), done: false, notes: '', createdAt: at(10) },
+      { id: id(), text: 'Second-level privilege calls on the custodian set', who: 'Priya', due: d(6), done: false, notes: '', createdAt: at(20) },
+      { id: id(), text: 'Hale deposition outline, first draft', who: 'Jordan', due: d(10), done: false, notes: '', createdAt: at(20) },
+      { id: id(), text: 'Damages model inputs to the expert', who: 'Jordan', due: d(30), done: false, notes: '', createdAt: at(20) },
     ],
     putoff: [{ id: id(), text: 'Third-party subpoena to the refrigeration vendor', until: d(30), notes: 'Wait until we see the temperature logs.' }],
     players: [
@@ -1973,21 +2188,21 @@ function sampleData() {
   /* Case B: a motion to dismiss being briefed */
   const b = fixCase(mk({
     type: 'case', name: 'Fairhaven Pension Fund v. Quillon Solar', short: 'Quillon', client: 'Quillon Solar, Inc.', adverse: 'Fairhaven Pension Fund (lead plaintiff)', oc: 'Strand Whitaker LLP',
-    court: 'D. Del.', caseNo: '1:26-cv-00918', judge: 'Hon. M. Okafor', phase: 'Pleadings', color: COLORS[1],
+    court: 'D. Del.', caseNo: '1:26-cv-00918', judge: 'Hon. M. Okafor', phase: 'Pleadings', color: COLORS[1], createdAt: at(60),
     timeline: [
       ev(-120, 'Complaint filed', 'Pleadings', 'filing'),
       ev(-75, 'Lead plaintiff appointed', 'Pleadings', 'event'),
       ev(-40, 'Amended complaint filed', 'Pleadings', 'filing'),
       ev(-10, 'Motion to dismiss filed', 'Pleadings', 'filing'),
       ev(18, 'Opposition to motion to dismiss due', 'Pleadings', 'deadline', { source: 'Stipulated briefing schedule', history: [{ at: at(5), from: d(4), to: d(18) }] }),
-      ev(39, 'Reply in support of motion to dismiss due', 'Pleadings', 'deadline', { flag: true, owner: 'Elena', source: 'Stipulated briefing schedule' }),
+      ev(39, 'Reply in support of motion to dismiss due', 'Pleadings', 'deadline', { flag: true, owner: ptName(), source: 'Stipulated briefing schedule' }),
       ev(null, 'Oral argument on motion to dismiss', 'Pleadings', 'hearing'),
     ],
     issues: [
-      { id: id(), text: 'Two confidential witnesses in the complaint: work out who they are', flag: true, done: false, notes: '' },
-      { id: id(), text: 'D&O carrier wants an updated defense budget', flag: false, done: false, notes: '' },
+      { id: id(), text: 'Two confidential witnesses in the complaint: work out who they are', flag: true, done: false, notes: '', createdAt: at(30) },
+      { id: id(), text: 'D&O carrier wants an updated defense budget', flag: false, done: false, notes: '', createdAt: at(4) },
     ],
-    assignments: [{ id: id(), text: 'Reply brief outline and research memo', who: 'Elena', due: d(24), done: false, notes: '' }],
+    assignments: [{ id: id(), text: 'Reply brief outline and research memo', who: 'Elena', due: d(24), done: false, notes: '', createdAt: at(20) }],
     putoff: [{ id: id(), text: 'Talk to the client about a mediation window', until: d(45), notes: 'After the opposition is in.' }],
     players: [
       { id: id(), name: 'Rina Castell', side: 'ours', org: 'Quillon Solar', role: 'CFO; signed the challenged statements', notes: '', link: '' },
@@ -2016,15 +2231,15 @@ function sampleData() {
   /* Matter C: pre-suit, lighter tracker */
   const c = fixCase(mk({
     type: 'matter', name: 'Tessaro Robotics: supplier warranty', short: 'Tessaro', client: 'Tessaro Robotics', adverse: 'Kestrel Motion Components', oc: 'Kestrel in-house (K. Lindqvist)',
-    phase: 'Pre-suit', color: COLORS[2], sections: [...MATTER_SECTIONS],
+    phase: 'Pre-suit', color: COLORS[2], sections: [...MATTER_SECTIONS], createdAt: at(60),
     timeline: [
       ev(-30, 'Notice of breach sent', 'Pre-suit', 'letter'),
       ev(5, 'Kestrel’s response to the notice due', 'Pre-suit', 'deadline', { flag: true }),
       ev(75, 'Tolling agreement expires', 'Pre-suit', 'deadline', { flag: true, source: 'Tolling agreement §2' }),
       ev(null, 'Settlement call with Kestrel', 'Pre-suit', 'hearing'),
     ],
-    issues: [{ id: id(), text: 'Put a number on replacing the 1,400 recalled actuators', flag: true, done: false, notes: '' }],
-    assignments: [{ id: id(), text: 'Pull installation dates for every recalled unit', who: 'Client (Omar)', due: d(12), done: false, notes: '' }],
+    issues: [{ id: id(), text: 'Put a number on replacing the 1,400 recalled actuators', flag: true, done: false, notes: '', createdAt: at(25) }],
+    assignments: [{ id: id(), text: 'Pull installation dates for every recalled unit', who: 'Client (Omar)', due: d(12), done: false, notes: '', createdAt: at(20) }],
     putoff: [],
     players: [
       { id: id(), name: 'Omar Haddad', side: 'ours', org: 'Tessaro Robotics', role: 'Head of Procurement', notes: '', link: '' },
@@ -2044,7 +2259,7 @@ function sampleData() {
     return x;
   };
   const esi = dispute(a, {
-    title: 'ESI custodians', stage: 'Meet & confer',
+    title: 'ESI custodians', stage: 'Meet & confer', createdAt: at(45),
     fightingOver: 'how many Pinecrest custodians they have to search',
     weThink: 'the six depot supervisors who handled our shipments are core custodians',
     theyThink: 'three executives are enough and the supervisors are duplicative',
@@ -2063,13 +2278,13 @@ function sampleData() {
       ['Hit reports would test their 1.2 million estimate'], 'yes', 'Answered the burden point with a smaller set and a way to measure it',
       'M&C notes (Jordan)',
       'Call with A. Reyna and one associate, 40 min. We offered four supervisors (names in the follow-up email) conditional on hit reports. They will take it back to the client.'],
-    ['they', 'Email', -9, 'Will run hit reports for two supervisors only, and won’t commit to producing from them.',
+    ['they', 'Email', -5, 'Will run hit reports for two supervisors only, and won’t commit to producing from them.',
       ['Says the other two left the company in 2025'], 'partly', 'Engaged on the hit reports, but ignored the date-range point',
       'Email from O.C. re hit reports',
       'Following our call, Pinecrest will run the agreed search terms over the mailboxes of two supervisors and share hit counts. This is without prejudice to our position that…'],
   ]);
   dispute(a, {
-    title: 'Privilege log format', stage: 'Resolved', pushedBy: 'they',
+    title: 'Privilege log format', stage: 'Resolved', pushedBy: 'they', createdAt: at(75),
     fightingOver: 'whether privilege logs can be categorical',
     weThink: 'categorical logs are fine only for post-complaint communications with outside counsel',
     theyThink: 'everything should be logged by category to save time',
@@ -2081,13 +2296,13 @@ function sampleData() {
     ['they', 'Email', -45, 'Agreed to our proposal.', [], 'yes', '', 'Email from O.C. confirming', ''],
   ]);
   const logs = dispute(a, {
-    title: 'Temperature log gaps', stage: 'Brewing', pushedBy: 'we',
+    title: 'Temperature log gaps', stage: 'Brewing', pushedBy: 'we', createdAt: at(25),
     fightingOver: 'the missing March temperature logs', weThink: 'Pinecrest had to keep them and has to produce them or explain why it can’t',
     theyThink: '', why: '', nextStep: 'Decide whether to raise it in the next ESI letter or on its own',
   });
   esi.relatedIds = [logs.id]; logs.relatedIds = [esi.id];
   dispute(b, {
-    title: 'Preservation scope', stage: 'Meet & confer', pushedBy: 'they',
+    title: 'Preservation scope', stage: 'Meet & confer', pushedBy: 'they', createdAt: at(22),
     fightingOver: 'how far back Quillon’s preservation obligations reach',
     weThink: 'preserving from the start of the class period is enough',
     theyThink: 'it should reach back two years earlier, to when the plant project began',
@@ -2098,7 +2313,7 @@ function sampleData() {
     ['we', 'Letter', -12, 'Confirmed preservation from the start of the class period. Offered to keep the project’s board materials from the earlier period.', ['Their scienter theory starts with the class period statements'], 'yes', 'Gave them the earlier board materials, their best example', 'Our response re preservation', ''],
   ]);
   dispute(c, {
-    title: 'When the warranty starts', stage: 'Brewing', pushedBy: 'they',
+    title: 'When the warranty starts', stage: 'Brewing', pushedBy: 'they', createdAt: at(32),
     fightingOver: 'whether the 24-month warranty runs from shipment or from installation',
     weThink: 'it runs from installation, as §9.1 of the signed agreement says',
     theyThink: 'it runs from shipment, so most units are out of warranty',
@@ -2354,11 +2569,34 @@ const ACT = {
     commit(); toast('Sample data removed');
   },
   eraseAll: async () => {
-    if (!await confirmDlg(store.mode === 'db' ? 'Erase every case, dispute and list on this board, for everyone it’s shared with? This can’t be undone.' : 'Erase every case, dispute and list on this device? This can’t be undone.', 'Erase everything')) return;
+    if (!await confirmDlg(store.mode === 'db' ? 'Erase every case, dispute and list on this board? This can’t be undone.' : 'Erase every case, dispute and list on this device? This can’t be undone.', 'Erase everything')) return;
     drafts['su-me'] = S.settings.me === 'Me' ? '' : S.settings.me; drafts['su-pt'] = S.settings.partner === 'Partner' ? '' : S.settings.partner;
     S = blank();
     commit();
     if (location.hash && location.hash !== '#home') location.hash = 'home';
+  },
+  copySubject: () => copyText(digestData().subject, 'Subject copied'),
+  copyDigest: () => { const g = digestData(), n = drafts['digest-note'] || ''; copyRich(digestHtml(g, n).s, digestText(g, n), 'Email copied. Paste it into a new Outlook message.'); },
+  saveDigest: async () => {
+    const g = digestData(), n = drafts['digest-note'] || '';
+    if (await saveFile(`case-digest-${g.wk}.eml`, emlFile(g.subject, digestText(g, n), digestHtml(g, n).s))) toast('Saved. Open the file to get a ready-to-send draft.');
+  },
+  markSent: async () => {
+    if (!await confirmDlg('Mark this week’s digest as sent? Next week’s “what changed” will start from today.', 'Mark as sent', false)) return;
+    S.settings.lastDigest = nowIso();
+    S.settings.digestLog = [S.settings.lastDigest, ...(Array.isArray(S.settings.digestLog) ? S.settings.digestLog : [])].slice(0, 26);
+    dig.since = ''; delete drafts['digest-note'];
+    commit(); toast('Marked as sent');
+  },
+  digestNoteAI: async () => {
+    if (!AI || aiBusy.digest) return;
+    const g = digestData();
+    aiBusy.digest = true; render();
+    try {
+      const { text } = await AI(`Write the opening of this week’s case digest email from ${meName()} to ${ptName()}, a fellow litigator. Start with “Hi ${ptName()},” on its own line, then two or three plain sentences that pick out what most needs ${ptName()}’s attention this week. No sign-off, headings or lists. Use only the digest below, and don’t invent anything.\n\n<digest>\n${digestText(g, '').slice(0, 60000)}\n</digest>`, {});
+      if (text?.trim()) drafts['digest-note'] = text.trim();
+    } catch (e) { aiError(e); }
+    finally { delete aiBusy.digest; scheduleRender(); }
   },
   milestones: el => {
     const c = caseById(el.dataset.cid); if (!c) return;
@@ -2372,10 +2610,11 @@ const CHG = {
     const { coll, cid, sub, id, field, on, off } = el.dataset;
     const list = coll ? S[coll] : caseById(cid)?.[sub];
     const it = list?.find(x => x.id === id); if (!it) return;
-    if (field) it[field] = el.checked ? on : off; else it.done = el.checked;
+    if (field) it[field] = el.checked ? on : off; else { it.done = el.checked; it.doneAt = el.checked ? nowIso() : ''; }
     it.updatedAt = nowIso();
     commit();
   },
+  digestSince: el => { dig.since = isYmd(el.value) ? el.value : ''; render(); },
   importFile: async el => {
     const f = el.files?.[0]; el.value = '';
     if (!f) return;
@@ -2401,6 +2640,7 @@ const QUICK = {
   ask: text => { askClaude(text); return 'ask'; },
 };
 const LIVE = {
+  digest: el => { const box = $('#digest-preview', main); if (box) box.innerHTML = digestHtml(digestData(), el.value).s; },
   docs: el => { const c = caseById(el.dataset.cid), box = $('#docs-rows', main); if (c && box) box.innerHTML = docsRows(c).s; },
 };
 
