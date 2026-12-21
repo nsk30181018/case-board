@@ -1,0 +1,2504 @@
+<!DOCTYPE html>
+<!--
+  Case Board: one self-contained file, no outside dependencies.
+  As a Claude artifact, declare these capabilities after publishing:
+    {"db": {}, "sample": {"images": true}, "downloads": true, "ui": {"claims": "all"}}
+  db = shared storage for everyone the artifact is shared with; sample = "Ask Claude" and
+  "Draft with Claude"; downloads = backups. Anywhere else (e.g. GitHub Pages) it saves to
+  this browser’s local storage and can be installed to the iPad Home Screen.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Case Board</title>
+<meta name="claude:search" content="A two-person litigation board. The home page pulls upcoming deadlines from every case, topics to discuss, travel, who has capacity, non-client work and staffing; each case has a timeline with a change log, next deadlines, live issues, claims, theory of the case, key players, hot docs and team; each dispute is tracked in plain English through each side’s letters, emails and meet-and-confers. Like a lightweight case-management or matter-tracking dashboard.">
+<meta name="theme-color" content="#141312">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Case Board">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%23c8371e%22/%3E%3Crect x=%227%22 y=%229%22 width=%2218%22 height=%223%22 rx=%221.5%22 fill=%22%23fff%22/%3E%3Crect x=%226%22 y=%2214.5%22 width=%2220%22 height=%224%22 rx=%222%22 fill=%22%23ffe45c%22/%3E%3Crect x=%227%22 y=%2221%22 width=%2212%22 height=%223%22 rx=%221.5%22 fill=%22%23fff%22/%3E%3C/svg%3E">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#e7e4df;--panel:#fff;--panel2:#f4f2ee;--ink:#141312;--ink2:#47433d;--muted:#746e65;--line:#d6d1c9;--line2:#ebe7e1;
+  --brick:#c8371e;--brick-bg:#fbe8e3;--we:#2348a8;--we-bg:#e7ecfa;--they:#c8371e;--they-bg:#fbe8e3;
+  --hl:#ffe45c;--hlbg:#fff0a0;--focus:#2348a8;--r:14px;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+  --topH:56px;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  color-scheme:dark;--bg:#171513;--panel:#211f1c;--panel2:#2b2825;--ink:#f3f0ea;--ink2:#d0cac0;--muted:#9a9287;--line:#3d3934;--line2:#302d29;
+  --brick:#ef6b4f;--brick-bg:#3b211b;--we:#8fa9f6;--we-bg:#1f2842;--they:#ef6b4f;--they-bg:#3b211b;--hl:#e9d03a;--hlbg:rgba(255,226,80,.24);--focus:#8fa9f6}}
+:root[data-theme=dark]{
+  color-scheme:dark;--bg:#171513;--panel:#211f1c;--panel2:#2b2825;--ink:#f3f0ea;--ink2:#d0cac0;--muted:#9a9287;--line:#3d3934;--line2:#302d29;
+  --brick:#ef6b4f;--brick-bg:#3b211b;--we:#8fa9f6;--we-bg:#1f2842;--they:#ef6b4f;--they-bg:#3b211b;--hl:#e9d03a;--hlbg:rgba(255,226,80,.24);--focus:#8fa9f6}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+pre,.scroll{overflow-x:auto}
+code{overflow-wrap:anywhere}
+
+/* ---------- shell ---------- */
+.top{display:flex;align-items:center;gap:12px;min-height:calc(var(--topH) + var(--sat));padding:calc(8px + var(--sat)) calc(16px + var(--sar)) 8px calc(16px + var(--sal));background:#141312;color:#fff;position:sticky;top:0;z-index:30;
+  --claude-color:#fff;--claude-background:rgba(255,255,255,.12);--claude-radius:999px;--claude-height:36px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px;text-decoration:none;color:#fff;letter-spacing:-.01em}
+.brand svg{width:26px;height:26px}
+.top .sp{flex:1}
+claude-header.top{--claude-color:#f4f1ec;--claude-background:#2b2824;--claude-radius:999px}
+.status{display:flex;align-items:center;gap:7px;font-size:13px;color:#d8d3ca;white-space:nowrap}
+.status i{width:8px;height:8px;border-radius:50%;background:#7fcaa0}
+.status.warn i{background:#ffb648}
+.status.off i{background:#ef6b4f}
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr);align-items:start}
+.side{position:sticky;top:calc(var(--topH) + var(--sat));height:calc(100dvh - var(--topH) - var(--sat));overflow:auto;padding:16px 10px 24px calc(10px + var(--sal))}
+.side nav{display:grid;gap:2px}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;text-decoration:none;font-weight:650;min-height:44px;color:var(--ink2)}
+.nav:hover{background:rgba(255,255,255,.45)}
+.nav[aria-current=page]{background:var(--panel);color:var(--ink)}
+.nav.sub{font-weight:550;font-size:15px;min-height:40px}
+.nav.sub span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-h{display:flex;align-items:center;justify-content:space-between;margin:18px 4px 4px 12px;font-size:13px;font-weight:700;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c,var(--muted));flex:none}
+.dot.big{width:14px;height:14px}
+main{padding:24px clamp(16px,3vw,36px) 64px calc(clamp(16px,3vw,36px) + var(--sar));container-type:inline-size;min-height:calc(100dvh - var(--topH))}
+.wrap{max-width:1360px}
+.tabbar{display:none}
+@media (max-width:899px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  main{padding:18px calc(14px + var(--sar)) calc(96px + var(--sab)) calc(14px + var(--sal))}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:1px solid var(--line);padding:4px var(--sar) calc(4px + var(--sab)) var(--sal)}
+  .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;font-size:11px;font-weight:650;text-decoration:none;color:var(--muted)}
+  .tabbar a[aria-current=page]{color:var(--ink)}
+  .status span{display:none}
+}
+
+/* ---------- type & common ---------- */
+h1{font-size:clamp(30px,4.2vw,44px);line-height:1.05;margin:0 0 8px;letter-spacing:-.025em;font-weight:780}
+h1 .dot{margin-right:12px;vertical-align:.12em}
+.sub{color:var(--ink2);margin:0 0 4px;font-size:16px}
+.phead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px;margin:0 0 18px}
+.phead>div:first-child{flex:1 1 420px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.crumb{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px;color:var(--muted)}
+.crumb a{display:inline-flex;align-items:center;gap:4px;text-decoration:none;font-weight:650;color:var(--ink2);min-height:36px}
+.crumb a .ic{width:18px;height:18px}
+.panel{background:var(--panel);border-radius:var(--r);padding:18px 18px 16px}
+.panel>header{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
+.panel h2{font-size:19px;line-height:1.25;margin:0;flex:1 1 auto;letter-spacing:-.01em}
+.hint{color:var(--muted);font-size:14px;margin:0 0 10px}
+.panel>header .hint{margin:0;flex:1 1 auto}
+.sh{font-size:14px;font-weight:700;color:var(--ink2);margin:16px 0 6px;display:flex;align-items:center;gap:8px}
+.sh:first-of-type{margin-top:4px}
+.count{font-size:13px;font-weight:700;color:var(--muted);background:var(--panel2);border-radius:999px;padding:1px 8px}
+.meta{color:var(--muted);font-size:14px;font-weight:450}
+.empty{color:var(--muted);margin:6px 0;font-size:15px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));align-items:start}
+.hgrid{display:flex;flex-direction:column;gap:16px}
+.hcol{display:contents}
+.p-topics{order:1}.p-cal{order:2}.p-avail{order:3}.p-nc{order:4}.p-staff{order:5}
+@container (min-width:700px){.hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.hcol{display:grid;gap:16px;align-content:start}}
+.grid.two{grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));margin-top:16px}
+.row{display:flex;gap:8px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.sp{flex:1}
+.mark{background:linear-gradient(100deg,transparent .12em,var(--hlbg) .18em,var(--hlbg) calc(100% - .18em),transparent calc(100% - .12em));padding:0 .3em;margin:0 -.15em;border-radius:.2em;color:inherit;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.sample-note{font-size:14px;color:var(--muted);margin:0 0 10px}
+.sample-note a{color:var(--ink2);font-weight:650}
+
+/* ---------- buttons, chips, fields ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 15px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:650;font-size:15px;text-decoration:none;white-space:nowrap;color:var(--ink);position:relative}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.danger{color:var(--brick);border-color:var(--brick)}
+.btn.dangerfill{background:var(--brick);border-color:var(--brick);color:#fff}
+.btn.ghost{border-style:dashed;color:var(--muted)}
+.btn[disabled]{opacity:.55;cursor:progress}
+.btn .ic{width:18px;height:18px}
+.icon-btn{width:42px;height:42px;border-radius:999px;display:inline-grid;place-items:center;border:0;background:transparent;color:var(--ink2);flex:none}
+.icon-btn:hover{background:var(--panel2)}
+.icon-btn.sm{width:36px;height:36px}
+.linkbtn{background:none;border:0;padding:8px 2px;font-weight:650;color:var(--ink2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line);display:inline-flex;align-items:center;gap:4px;font-size:15px}
+.linkbtn .ic{width:16px;height:16px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:1.1;padding:5px 10px;border-radius:999px;background:var(--panel2);color:var(--ink2);white-space:nowrap;text-decoration:none;font-weight:620;border:0;vertical-align:middle;max-width:100%}
+.chip.sm{font-size:12px;padding:3px 8px}
+.chip .dot{width:8px;height:8px}
+button.chip{min-height:34px;padding:6px 12px}
+.chip.on{background:var(--ink);color:var(--panel)}
+.chip.we{background:var(--we-bg);color:var(--we)}
+.chip.they{background:var(--they-bg);color:var(--they)}
+.chip.hot{background:var(--brick);color:#fff}
+.chip.dark{background:var(--ink);color:var(--panel)}
+.chip.ok{background:var(--panel2);color:var(--muted)}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--panel2);border-radius:999px;padding:3px;gap:2px}
+.seg button,.seg label span{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;border:0;background:transparent;font-weight:650;font-size:14px;color:var(--ink2);cursor:pointer}
+.seg button.on,.seg input:checked+span{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg input:focus-visible+span{outline:3px solid var(--focus);outline-offset:1px}
+.seg.big button{min-height:42px;padding:0 22px;font-size:15px}
+.quick{display:flex;gap:6px;align-items:center;margin:0 0 6px}
+.quick input,.quick select,.search{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px 12px;font-size:16px;width:100%}
+.quick input{flex:1}
+.quick select{flex:0 1 130px;width:auto;color:var(--ink2)}
+.quick .icon-btn{background:var(--ink);color:var(--panel);width:44px;height:44px}
+
+/* ---------- lists ---------- */
+.list{list-style:none;margin:0;padding:0}
+.item{display:flex;align-items:flex-start;gap:6px;border-top:1px solid var(--line2)}
+.item:first-child{border-top:0}
+.item.empty{padding:8px 0;color:var(--muted);font-size:15px}
+.txt{flex:1;display:flex;flex-direction:column;gap:1px;background:none;border:0;padding:10px 0;text-align:left;font-size:15.5px;line-height:1.4;color:var(--ink)}
+.txt .meta{font-size:13.5px}
+.is-done .txt>span:first-child,.is-done .txt{color:var(--muted)}
+.ckw{display:grid;place-items:center;padding:9px;margin:0 0 0 -9px;flex:none;cursor:pointer}
+.check{appearance:none;-webkit-appearance:none;width:22px;height:22px;border:2px solid var(--line);border-radius:7px;margin:0;cursor:pointer;display:grid;place-items:center;background:var(--panel);flex:none}
+.check:checked{background:var(--ink);border-color:var(--ink)}
+.check:checked::after{content:"";width:10px;height:5px;border:2.5px solid var(--panel);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.check.round{border-radius:50%}
+.foot{margin:8px 0 0;font-size:14px;color:var(--muted)}
+.inline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* ---------- ruled table ---------- */
+table.ruled{width:100%;border-collapse:collapse;font-size:15.5px}
+.ruled th{font-size:13px;color:var(--muted);font-weight:650;text-align:left;padding:4px 12px 8px 0;border-bottom:2px solid var(--ink)}
+.ruled td{padding:11px 12px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.ruled tbody tr:last-child td{border-bottom:0}
+.ruled .when{white-space:nowrap;font-weight:680}
+.ruled a.t{text-decoration:none;font-weight:550}
+.ruled a.t:hover{text-decoration:underline}
+.ruled tr.clicky{cursor:pointer}
+.ruled tr.clicky:hover td{background:var(--panel2)}
+.rel{white-space:nowrap;color:var(--muted);font-size:14px;font-weight:600}
+.rel.soon{color:var(--brick)}
+.rel.over{color:#fff;background:var(--brick);border-radius:999px;padding:1px 8px;font-size:13px}
+.tnum{font-variant-numeric:tabular-nums}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack tbody tr:last-child{border-bottom:0}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--muted);font-size:13px;font-weight:600}.stack td:empty{display:none}}
+
+/* ---------- home ---------- */
+.hero{margin:0 0 18px}
+.hero h1{font-size:clamp(34px,5vw,52px)}
+.nextup{margin-bottom:16px}
+.nextup td:nth-child(3){width:48%}
+.uplist{display:none;list-style:none;margin:0;padding:0}
+.uplist li+li{border-top:1px solid var(--line2)}
+.uplist a{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;padding:10px 0;color:var(--ink);text-decoration:none}
+.uplist .ud{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.uplist .ud b{justify-self:start;align-self:flex-start}
+.uplist .ut{display:flex;flex-direction:column;gap:3px;font-size:15px;font-weight:550;line-height:1.3}
+.uplist .meta{display:flex;align-items:center;gap:6px;font-weight:400}
+.uplist .dot{width:8px;height:8px}
+@container (max-width:600px){.nextup table{display:none}.uplist{display:block}}
+.avail{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:18px}
+.person .ph2{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:16px}
+.cap{font-size:13px;font-weight:700;color:var(--muted)}
+.cap.l3{color:var(--brick)}
+.meter{display:flex;gap:4px;margin:6px 0 4px}
+.meter i{flex:1;height:7px;border-radius:4px;background:var(--line2)}
+.meter i.on{background:var(--ink)}
+.meter.l3 i.on{background:var(--brick)}
+.away{font-size:14px;margin:6px 0 0;color:var(--ink2)}
+.away b{color:var(--brick)}
+.agenda{display:grid;gap:2px}
+.aday{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line2)}
+.aday:first-child{border-top:0}
+.adate{display:flex;flex-direction:column;line-height:1.2}
+.adate b{font-size:14px}
+.adate span{font-size:13px;color:var(--muted)}
+.alist,.aday ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.ai a,.ai button{display:flex;align-items:baseline;gap:8px;text-decoration:none;background:none;border:0;padding:3px 0;text-align:left;font-size:15px;width:100%;color:var(--ink)}
+.ai .dot{width:8px;height:8px;transform:translateY(-1px)}
+.ai .meta{margin-left:auto;white-space:nowrap;font-size:13px;flex-shrink:0}
+.ai a>span:not(.meta),.ai button>span:not(.meta){flex:1;min-width:0}
+.ai.done span{text-decoration:line-through;color:var(--muted)}
+
+/* ---------- cases ---------- */
+.cgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-items:start}
+.ccard{display:flex;flex-direction:column;gap:12px;background:var(--panel);border-radius:var(--r);padding:18px;text-decoration:none;color:inherit;border:1px solid transparent}
+.ccard:hover{border-color:var(--line)}
+.cc-h{display:flex;align-items:center;gap:10px}
+.cc-h .dot{background:var(--c)}
+.ccard h3{font-size:20px;line-height:1.2;margin:0;letter-spacing:-.01em}
+.ccard>.meta{margin:-6px 0 0}
+.mini h4{font-size:13px;color:var(--muted);margin:0 0 4px;font-weight:700}
+.mini ul{margin:0;padding:0;list-style:none;display:grid;gap:3px}
+.mini li{display:flex;gap:8px;align-items:baseline;font-size:15px;line-height:1.35}
+.mini .d{font-weight:700;white-space:nowrap}
+.mini .t{flex:1}
+.mini .meta{font-size:13px;white-space:nowrap}
+.cc-f{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line2);padding-top:12px;font-size:14px;color:var(--muted);flex-wrap:wrap}
+.cc-f .go{margin-left:auto;display:inline-flex;align-items:center;gap:2px;font-weight:700;color:var(--ink)}
+.hotx{color:var(--brick)}
+
+/* ---------- case page ---------- */
+.steps{display:flex;gap:4px;margin:0 0 16px;overflow-x:auto;padding-bottom:2px}
+.steps span{flex:1 0 auto;font-size:13px;padding:7px 12px;border-radius:999px;background:var(--panel);color:var(--muted);font-weight:650;text-align:center;white-space:nowrap}
+.steps span.past{color:var(--ink2)}
+.steps span.on{background:var(--ink);color:var(--panel)}
+.nextband{margin-bottom:16px}
+.nextlist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px}
+.nextlist li button{width:100%;height:100%;display:flex;flex-direction:column;gap:2px;text-align:left;background:var(--panel2);border:0;border-radius:12px;padding:12px 14px;color:var(--ink)}
+.nextlist .d{font-size:17px;font-weight:760;align-self:flex-start}
+.nextlist .t{font-size:15px;line-height:1.35;margin-top:4px}
+.nextlist li.over button{background:var(--brick-bg)}
+.cols{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.col{display:grid;gap:16px;align-content:start}
+.c1{order:2}.c2{order:1}.c3{order:3}
+@container (min-width:760px){.c1{position:sticky;top:calc(var(--topH) + var(--sat) + 12px)}.c1 .tl{max-height:max(320px,calc(100dvh - var(--topH) - var(--sat) - 250px))}.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.c1,.c2{order:0}.c3{grid-column:1/-1;order:3;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}}
+@container (min-width:1180px){.cols{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,.95fr)}.c3{grid-column:auto;grid-template-columns:minmax(0,1fr)}}
+.tl{position:relative;max-height:min(72vh,680px);overflow:auto;margin:6px -8px 0;padding:0 8px 8px;overscroll-behavior:contain}
+.ph{font-size:13px;font-weight:760;color:var(--ink);margin:0;padding:12px 0 6px;position:sticky;top:0;background:var(--panel);z-index:1;display:flex;align-items:center;gap:8px}
+.ph::after{content:"";flex:1;height:1px;background:var(--line)}
+.ev{display:flex;align-items:flex-start;gap:4px;border-top:1px solid var(--line2)}
+.ph+.ev,.today-line+.ev{border-top:0}
+.evb{flex:1;display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;background:none;border:0;padding:9px 0;text-align:left;color:var(--ink)}
+.evb .d{display:flex;flex-direction:column;font-weight:720;font-size:15px;line-height:1.25}
+.evb .d small{font-weight:500;color:var(--muted);font-size:12.5px}
+.evb .t{font-size:15.5px;line-height:1.35}
+.evb .t .meta{display:block;font-size:13px;margin-top:1px}
+.chg{display:block;font-size:12.5px;color:var(--brick);font-weight:600;margin-top:2px}
+.ev.past .evb{color:var(--muted)}
+.ev.past .evb .d{color:var(--muted)}
+.ev.done .evb .t>span:first-child{text-decoration:line-through}
+.ev.tbd .evb .d{color:var(--muted);font-weight:600}
+.today-line{display:flex;align-items:center;gap:8px;color:var(--brick);font-size:12.5px;font-weight:780;margin:4px 0}
+.today-line::after{content:"";flex:1;height:2px;background:var(--brick);border-radius:2px}
+details.log{margin-top:10px;border-top:1px solid var(--line2);padding-top:8px}
+details.log summary,.xf summary{cursor:pointer;font-weight:650;font-size:14px;color:var(--ink2);min-height:32px;display:flex;align-items:center}
+details.log ul{list-style:none;margin:4px 0 0;padding:0;font-size:14px;display:grid;gap:4px}
+.drow{display:flex;flex-direction:column;gap:4px;padding:11px 0;text-decoration:none;color:var(--ink);border-top:1px solid var(--line2)}
+li:first-child>.drow{border-top:0}
+.dt{font-weight:700;font-size:16px}
+.dmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dsum{font-size:14.5px;color:var(--ink2);line-height:1.4}
+.claims{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:16px}
+.claims h3{font-size:15px;margin:0 0 4px}
+.claims .ours h3{color:var(--we)}
+.claims .theirs h3{color:var(--they)}
+.claims h4{font-size:12.5px;font-weight:700;color:var(--muted);margin:10px 0 0}
+.theory p{margin:0 0 12px;font-size:17px;line-height:1.45}
+.theory .lbl{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.themes{margin:0;padding-left:20px;display:grid;gap:4px;font-size:15.5px}
+.plist h4{font-size:13px;color:var(--muted);margin:10px 0 0;font-weight:700}
+.plist h4:first-child{margin-top:0}
+.linkrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* ---------- dispute page ---------- */
+.statusline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 0}
+.summary{margin-bottom:16px}
+.plain{font-size:clamp(19px,2.3vw,25px);line-height:1.45;margin:4px 0 12px;letter-spacing:-.01em;max-width:62ch}
+.plain b{font-weight:720}
+.blank{color:var(--muted);border-bottom:2px dashed var(--line);font-style:italic;cursor:pointer;background:none;border-top:0;border-left:0;border-right:0;padding:0;font-size:inherit}
+.relrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.xnav{display:flex;gap:2px}
+.xrow{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;overscroll-behavior-x:contain;scroll-padding:0 2px}
+.xcol{flex:0 0 min(340px,86%);scroll-snap-align:start;display:flex;flex-direction:column;gap:8px}
+.round{font-size:13px;font-weight:760;color:var(--muted);display:flex;align-items:center;gap:8px;min-height:20px}
+.round::after{content:"";flex:1;height:2px;background:var(--line2)}
+.x{border-radius:12px;background:var(--panel2);display:flex;flex-direction:column;overflow:hidden;flex:1}
+.xh{display:flex;align-items:center;gap:8px;border:0;padding:10px 12px 10px 14px;text-align:left;font-size:15px;width:100%}
+.x.we .xh{background:var(--we-bg);color:var(--we)}
+.x.they .xh{background:var(--they-bg);color:var(--they)}
+.xh b{font-size:16px}
+.xh span{flex:1;font-weight:600}
+.xh .ic{width:17px;height:17px;opacity:.7}
+.xb{padding:12px 14px 4px;flex:1}
+.pos{margin:0 0 8px;font-size:16px;line-height:1.45;font-weight:560}
+.sup{margin:0 0 8px;padding-left:18px;font-size:14.5px;line-height:1.4;color:var(--ink2);display:grid;gap:3px}
+.addr{margin:0 0 8px;font-size:14px;line-height:1.4;color:var(--ink2)}
+.xf{padding:8px 14px 12px;font-size:13.5px;display:grid;gap:4px;border-top:1px solid var(--line2);margin-top:4px}
+.xf a,.xf>span{display:inline-flex;align-items:center;gap:6px;font-weight:650;color:var(--ink2);text-decoration:none}
+.xf a:hover{text-decoration:underline}
+.xf .ic{width:16px;height:16px}
+.xf .warn{color:var(--brick)}
+.src{white-space:pre-wrap;font-size:13.5px;line-height:1.45;max-height:260px;overflow:auto;background:var(--panel);border-radius:8px;padding:10px;margin-top:4px;color:var(--ink2)}
+.xadd{display:flex;flex-direction:column;gap:8px;border:2px dashed var(--line);border-radius:12px;padding:12px;flex:1}
+.xadd textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--panel);resize:vertical;min-height:150px}
+.xadd .meta{margin:0;font-size:13px}
+.resolution .how{margin:12px 0 0;font-size:16px}
+@container (max-width:560px){.xrow{flex-direction:column;overflow:visible;scroll-snap-type:none}.xcol{flex:auto}.xnav{display:none}}
+
+/* ---------- calendar ---------- */
+.calhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.calhead h2{flex:0 1 auto;min-width:150px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.dow{font-size:12.5px;color:var(--muted);padding:6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-weight:700}
+.day{min-height:108px;padding:6px;border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel);text-align:left;display:flex;flex-direction:column;gap:3px;color:var(--ink);overflow:hidden}
+.day:hover{background:var(--panel2)}
+.day.out{background:var(--panel2);color:var(--muted)}
+.day .n{font-size:13px;font-weight:700;align-self:flex-start;padding:0 6px;border-radius:999px;line-height:22px}
+.day.today .n{background:var(--brick);color:#fff}
+.day.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+.day .lbl{font-size:12px;line-height:1.3;padding:2px 6px;border-radius:5px;background:var(--panel2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px}
+.day .lbl::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}
+.more{font-size:12px;color:var(--muted);padding:0 4px}
+.dots{display:none;gap:3px;flex-wrap:wrap;padding:0 4px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+@container (max-width:700px){.day{min-height:62px;padding:4px}.day .lbl,.day .more{display:none}.dots{display:flex}.dow{padding:4px;font-size:11px}}
+
+/* ---------- dialogs ---------- */
+dialog{border:0;padding:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 32px);box-shadow:0 24px 70px rgba(0,0,0,.35);overflow:hidden}
+dialog.wide{width:min(860px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(20,18,16,.5)}
+.sheet{display:flex;flex-direction:column;max-height:calc(100dvh - 32px)}
+.sheet>header{display:flex;align-items:center;gap:8px;padding:14px 14px 6px 20px}
+.sheet>header h2{flex:1;font-size:20px;margin:0;letter-spacing:-.01em}
+.sheet .body{padding:4px 20px 14px;overflow:auto;flex:1}
+.sheet>footer,.sheet>form.askform{display:flex;gap:8px;align-items:center;padding:12px 20px calc(14px + var(--sab));border-top:1px solid var(--line2);flex-wrap:wrap}
+.intro{color:var(--ink2);margin:4px 0 8px;font-size:15px}
+.note{background:var(--hlbg);border-radius:10px;padding:8px 12px;margin:6px 0;font-size:14px}
+.field{display:grid;gap:6px;margin:14px 0}
+.field>label,.field>.lbl{font-weight:650;font-size:14px;color:var(--ink2)}
+.field input:not([type=checkbox]):not([type=radio]),.field select,.field textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);min-height:46px}
+.field textarea{line-height:1.45;resize:vertical}
+.field .fhint{font-size:13px;color:var(--muted);margin:0}
+.fh{font-size:13px;font-weight:780;color:var(--muted);margin:22px 0 -4px;padding-top:14px;border-top:1px solid var(--line2)}
+.checkrow{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;min-height:40px;cursor:pointer}
+.checks{display:grid;gap:2px}
+.checks label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;cursor:pointer}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swatches label{position:relative}
+.swatches input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.swatches span{display:block;width:36px;height:36px;border-radius:50%;background:var(--c);border:3px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+.swatches input:checked+span{box-shadow:0 0 0 3px var(--ink)}
+.swatches input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
+.hist ul{list-style:none;margin:0;padding:0;font-size:14px;display:grid;gap:4px}
+textarea.big{width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);line-height:1.45}
+.drop{display:flex;align-items:center;gap:10px;border:2px dashed var(--line);border-radius:12px;padding:14px;margin:10px 0 0;color:var(--ink2);font-weight:600;cursor:pointer;font-size:15px}
+.drop.on{border-color:var(--ink);background:var(--panel2)}
+.srows{display:grid;gap:8px}
+.srow .srow-note{grid-column:2/-1;font-size:13px;color:var(--muted);margin-top:-4px}
+.srow{display:grid;grid-template-columns:auto 150px minmax(0,1fr) 150px;gap:8px;align-items:center}
+.srow input:not([type=checkbox]),.srow select{min-height:42px;border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:16px;background:var(--panel);width:100%}
+@media(max-width:640px){.srow{grid-template-columns:auto minmax(0,1fr)}.srow>*:nth-child(n+3){grid-column:2}}
+.ask .body{display:flex;flex-direction:column;gap:10px;min-height:220px}
+.q{align-self:flex-end;background:var(--ink);color:var(--panel);border-radius:16px 16px 4px 16px;padding:9px 14px;margin:0;max-width:85%;white-space:pre-wrap}
+.a{white-space:pre-wrap;line-height:1.55;font-size:15.5px;background:var(--panel2);border-radius:16px 16px 16px 4px;padding:12px 14px;max-width:95%}
+.a.live{color:var(--ink2)}
+.sugg{display:flex;flex-wrap:wrap;gap:8px}
+.sugg .chip{white-space:normal;text-align:left;line-height:1.3}
+.askform textarea{flex:1;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;background:var(--panel);resize:vertical}
+@media(max-width:600px){
+  dialog,dialog.wide{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:18px 18px 0 0;max-height:94dvh}
+  .sheet{max-height:94dvh}
+}
+
+/* ---------- misc ---------- */
+.banner{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:14.5px;color:var(--ink2)}
+.banner.warn{background:var(--brick-bg);color:var(--brick)}
+.banner a{font-weight:700;color:inherit}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--sab));transform:translate(-50%,8px);background:var(--ink);color:var(--panel);padding:11px 18px;border-radius:999px;font-weight:650;font-size:15px;z-index:100;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:899px){.toast{bottom:calc(76px + var(--sab))}}
+.loading{display:grid;place-items:center;gap:14px;min-height:50vh;color:var(--muted);text-align:center}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.welcome{max-width:640px;margin:4vh auto 0;padding:28px}
+.welcome .row{margin-top:18px;flex-wrap:wrap}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.filters .search{flex:1 1 260px;width:auto}
+.filters .chips{display:flex;flex-wrap:wrap;gap:6px}
+.ext{display:inline-flex;vertical-align:middle;color:var(--ink2)}
+.ext .ic{width:16px;height:16px}
+.steps-list{margin:0;padding-left:20px;display:grid;gap:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<claude-header class="top">
+  <a class="brand" href="#home" aria-label="Case Board home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#c8371e"/><rect x="7" y="9" width="18" height="3" rx="1.5" fill="#fff"/><rect x="6" y="14.5" width="20" height="4" rx="2" fill="#ffe45c"/><rect x="7" y="21" width="12" height="3" rx="1.5" fill="#fff"/></svg>
+    <span>Case Board</span>
+  </a>
+  <span class="sp"></span>
+  <span class="status" id="status"><i></i><span>Loading</span></span>
+</claude-header>
+<div class="shell">
+  <aside class="side" id="side" aria-label="Sections"></aside>
+  <main id="main"><div class="loading"><div class="spin"></div><p>Loading your board…</p></div></main>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
+<dialog id="dlg"></dialog>
+<dialog id="cfm"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">Case Board needs JavaScript turned on.</p></noscript>
+<script type="module">
+/* =====================================================================
+   Case Board
+   - Storage: the artifact’s shared `db` when running as a Claude artifact
+     with that capability; otherwise this browser’s localStorage.
+   - Claude features (`sample`) and file saves (`downloads`) light up only
+     where the platform provides them.
+   ===================================================================== */
+
+/* ---------- tiny helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
+const raw = s => new Raw(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const val = v => v == null || v === false ? '' : v instanceof Raw ? v.s : Array.isArray(v) ? v.map(val).join('') : esc(v);
+const html = (strs, ...vals) => raw(strs.reduce((out, s, i) => out + val(vals[i - 1]) + s));
+const attrs = o => raw(Object.entries(o).filter(([, v]) => v != null && v !== '').map(([k, v]) => `data-${k}="${esc(v)}"`).join(' '));
+const uid = () => Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 8);
+const nowIso = () => new Date().toISOString();
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const trimDot = s => String(s || '').trim().replace(/[.;,\s]+$/, '');
+const splitTags = s => String(s || '').split(',').map(t => t.trim()).filter(Boolean);
+const groupBy = (arr, k) => arr.reduce((o, x) => ((o[x[k]] ||= []).push(x), o), {});
+const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
+const clone = v => JSON.parse(JSON.stringify(v));
+const safeUrl = u => /^https:\/\/[^\s]+$/i.test(String(u || '').trim()) ? String(u).trim() : '';
+const normUrl = u => { u = String(u || '').trim(); if (!u) return ''; if (/^http:\/\//i.test(u)) return 'https://' + u.slice(7); return /^https:\/\//i.test(u) ? u : 'https://' + u; };
+const okColor = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#57534e';
+
+/* ---------- dates (always local; date-only strings are YYYY-MM-DD) ---------- */
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const parseYmd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const daysUntil = s => Math.round((parseYmd(s) - parseYmd(today())) / 864e5);
+const isYmd = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+const sameYear = s => parseYmd(s).getFullYear() === new Date().getFullYear();
+const fmt = (s, o) => parseYmd(s).toLocaleDateString(undefined, o);
+const fmtSmart = s => !s ? 'TBD' : fmt(s, sameYear(s) ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+const fmtDow = s => !s ? 'TBD' : fmt(s, sameYear(s) ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+const fmtLong = s => fmt(s, { weekday: 'long', month: 'long', day: 'numeric' });
+const fmtRange = (a, b) => {
+  if (!b || a === b) return fmtSmart(a);
+  const A = parseYmd(a), B = parseYmd(b);
+  if (A.getMonth() === B.getMonth() && A.getFullYear() === B.getFullYear()) return `${fmt(a, { month: 'short', day: 'numeric' })}–${B.getDate()}${sameYear(a) ? '' : ', ' + A.getFullYear()}`;
+  return `${fmtSmart(a)} – ${fmtSmart(b)}`;
+};
+const ago = iso => {
+  if (!iso) return '';
+  const n = Math.round((parseYmd(today()) - parseYmd(ymd(new Date(iso)))) / 864e5);
+  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 30 ? `${n} days ago` : 'on ' + fmtSmart(ymd(new Date(iso)));
+};
+const byDate = (a, b) => (a.date || '9999').localeCompare(b.date || '9999');
+const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999');
+function relLabel(date, { done = false, overdueOk = true } = {}) {
+  const n = daysUntil(date);
+  if (n < 0 && overdueOk && !done) return html`<span class="rel over">${-n}d overdue</span>`;
+  const t = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n < 0 ? `${-n}d ago` : `in ${n}d`;
+  return html`<span class="rel ${n >= 0 && n <= 7 ? 'soon' : ''}">${t}</span>`;
+}
+
+/* Find a date in a line of text: 2027-03-14, 3/14, 3/14/27, Mar 14, March 14 2027, 14 March 2027 */
+const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONRX = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?';
+function findDate(line) {
+  let m, y, mo, d;
+  if ((m = line.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = line.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/))) { mo = +m[1]; d = +m[2]; y = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : 0; }
+  else if ((m = line.match(new RegExp('\\b' + MONRX + '\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b', 'i')))) { mo = MON.indexOf(m[1].slice(0, 3).toLowerCase()) + 1; d = +m[2]; y = m[3] ? +m[3] : 0; }
+  else if ((m = line.match(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+' + MONRX + '(?:,?\\s+(\\d{4}))?\\b', 'i')))) { d = +m[1]; mo = MON.indexOf(m[2].slice(0, 3).toLowerCase()) + 1; y = m[3] ? +m[3] : 0; }
+  else return null;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  if (!y) { const t = parseYmd(today()); y = t.getFullYear(); if (new Date(y, mo - 1, d) < new Date(y, t.getMonth(), t.getDate() - 60)) y++; }
+  const date = `${y}-${pad(mo)}-${pad(d)}`;
+  const rest = (line.slice(0, m.index) + ' ' + line.slice(m.index + m[0].length))
+    .replace(/\s{2,}/g, ' ').replace(/^[\s\-–—:|,.\t•*()]+|[\s\-–—:|,\t•*(]+$/g, '').trim();
+  return { date, rest };
+}
+const guessKind = t => /hearing|conference|argument|trial\b|depo|mediation|call\b|meeting/i.test(t) ? 'hearing'
+  : /\bfiled\b|\bfile\b|filing/i.test(t) && !/due/i.test(t) ? 'filing' : /letter|email|notice sent/i.test(t) ? 'letter' : /due|deadline|serve|close|oppos|reply|respon/i.test(t) ? 'deadline' : 'event';
+const guessPhase = (t, fallback) => /appeal|post-trial|judgment entered/i.test(t) ? 'Post-trial & appeal'
+  : /trial|limine|exhibit list|witness list|jury/i.test(t) ? 'Trial'
+  : /summary judgment|\bmsj\b|daubert|dispositive/i.test(t) ? 'Dispositive motions'
+  : /discover|depo|interrog|\brfps?\b|production|expert|26\(f\)|disclosure|privilege|custodian|esi\b/i.test(t) ? 'Discovery'
+  : /complaint|answer|motion to dismiss|\bmtd\b|pleading|amend/i.test(t) ? 'Pleadings'
+  : /demand|tolling|pre-suit|notice of breach/i.test(t) ? 'Pre-suit' : (fallback || 'Pleadings');
+
+/* ---------- icons ---------- */
+const ICONS = {
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  cases: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  data: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+  left: '<path d="M15 6l-6 6 6 6"/>',
+  right: '<path d="M9 6l6 6-6 6"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+  down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  up: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>',
+  alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
+  paste: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6"/>',
+};
+const ICON = n => raw(`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`);
+
+/* ---------- vocabulary ---------- */
+const COLLS = ['cases', 'disputes', 'exchanges', 'topics', 'travel', 'solo', 'nonclient', 'staffing'];
+const SYNC = [...COLLS, 'meta'];
+const PHASES = ['Pre-suit', 'Pleadings', 'Discovery', 'Dispositive motions', 'Trial', 'Post-trial & appeal'];
+const KINDS = [['deadline', 'Deadline'], ['hearing', 'Hearing, conference or depo'], ['filing', 'Filing'], ['letter', 'Letter or correspondence'], ['event', 'Other event']];
+const KINDL = Object.fromEntries(KINDS.map(([k, l]) => [k, l.split(',')[0].split(' or ')[0]]));
+const STAGES = ['Brewing', 'Meet & confer', 'Impasse', 'Before the court', 'Resolved'];
+const MEDIA = ['Email', 'Letter', 'Meet & confer', 'Call', 'Filing', 'Court order', 'Other'];
+const LOADS = [['light', 'Light'], ['moderate', 'Moderate'], ['heavy', 'Heavy']];
+const LOADL = Object.fromEntries(LOADS);
+const NC_CATS = ['Business development', 'Research & training', 'Teaching', 'Other'];
+const SIDES = [['ours', 'Ours'], ['theirs', 'Theirs'], ['third', 'Third party'], ['court', 'Court']];
+const SIDEL = { ours: 'Our side', theirs: 'Their side', third: 'Third parties', court: 'Court' };
+const CLAIM_STATUS = ['Live', 'Dismissed', 'Withdrawn', 'Resolved'];
+const COLORS = ['#2348a8', '#c8371e', '#2f7a54', '#7a4bb3', '#b7791f', '#0f7c8c', '#a0336f', '#57534e'];
+const SECTIONS = [['glance', 'At a glance'], ['timeline', 'Timeline'], ['disputes', 'Disputes'], ['claims', 'Claims'], ['theory', 'Theory of the case'], ['players', 'Key players'], ['hotdocs', 'Hot docs'], ['team', 'Our team & staffing']];
+const MATTER_SECTIONS = ['glance', 'timeline', 'disputes', 'players', 'hotdocs', 'team'];
+const DEFAULT_SETTINGS = { me: 'Me', partner: 'Partner', startedAt: '', lastBackup: '' };
+
+/* ---------- state ---------- */
+const blank = () => ({ settings: { ...DEFAULT_SETTINGS }, ...Object.fromEntries(COLLS.map(c => [c, []])) });
+let S = blank();
+function fixCase(c) {
+  const d = { type: 'case', name: 'Untitled', short: '', client: '', adverse: '', oc: '', court: '', caseNo: '', judge: '', phase: 'Pleadings', status: 'active',
+    color: COLORS[0], sharepoint: '', opus2: '', sections: SECTIONS.map(s => s[0]), issues: [], assignments: [], putoff: [], timeline: [], players: [],
+    hotdocs: [], team: [], claims: [], theory: { themes: [], weWin: '', theyLose: '' }, createdAt: '' };
+  for (const k in d) if (c[k] == null) c[k] = d[k];
+  if (!Array.isArray(c.theory.themes)) c.theory.themes = [];
+  c.color = okColor(c.color);
+  return c;
+}
+function normalize(data) {
+  const s = blank();
+  if (data && typeof data === 'object') {
+    s.settings = { ...DEFAULT_SETTINGS, ...(data.settings && typeof data.settings === 'object' ? data.settings : {}) };
+    delete s.settings.id;
+    for (const c of COLLS) if (Array.isArray(data[c])) s[c] = clone(data[c].filter(x => x && typeof x === 'object' && typeof x.id === 'string' && /^[A-Za-z0-9_.~:@+-]{1,120}$/.test(x.id)));
+  }
+  s.cases.forEach(fixCase);
+  return s;
+}
+const hasData = () => COLLS.some(c => S[c].length);
+const hasSample = () => COLLS.some(c => S[c].some(x => x.sample));
+const meName = () => S.settings.me || 'Me';
+const ptName = () => S.settings.partner || 'Partner';
+const whoName = w => w === 'me' ? meName() : w === 'partner' ? ptName() : w === 'both' ? 'Both' : (w || '');
+const caseById = id => S.cases.find(c => c.id === id);
+const activeCases = () => S.cases.filter(c => c.status !== 'closed');
+const disputesOf = cid => S.disputes.filter(d => d.caseId === cid);
+const exchangesOf = did => S.exchanges.filter(x => x.disputeId === did).sort((a, b) => byDate(a, b) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+const newEvent = o => ({ id: uid(), date: '', title: '', phase: 'Pleadings', kind: 'deadline', owner: '', flag: false, done: false, source: '', link: '', notes: '', history: [], createdAt: nowIso(), ...o });
+
+/* ---------- storage ---------- */
+const LS_KEY = 'case-board.v1';
+const inClaude = !!window.claude?.use;
+const store = { mode: 'boot', db: null, ready: false, confirmed: false, slow: false, error: '', readonly: false };
+let synced = {};               // 'coll/id' -> stable JSON the store is believed to hold
+const pending = new Map();     // 'coll/id' -> JSON to write, or null to delete
+const inflight = new Map();    // 'coll/id' -> JSON being written
+const retries = {};
+let flushTimer = 0, localTimer = 0;
+const itemsOf = (st, coll) => coll === 'meta' ? (st.settings.startedAt || 'meta/settings' in synced ? [{ id: 'settings', ...st.settings }] : []) : st[coll];
+
+function persist() {
+  if (store.mode === 'local') { clearTimeout(localTimer); localTimer = setTimeout(saveLocal, 200); return; }
+  if (store.mode !== 'db' || !store.ready) return;
+  const seen = new Set();
+  for (const coll of SYNC) for (const it of itemsOf(S, coll)) {
+    const key = coll + '/' + it.id; seen.add(key);
+    const j = stable(it);
+    if (synced[key] === j && !pending.has(key)) continue;
+    if (inflight.get(key) === j && !pending.has(key)) continue;
+    if (synced[key] !== j || pending.has(key)) pending.set(key, j);
+  }
+  for (const key of new Set([...Object.keys(synced), ...inflight.keys(), ...pending.keys()])) {
+    if (seen.has(key)) continue;
+    if (key in synced || inflight.has(key)) pending.set(key, null); else pending.delete(key);
+  }
+  clearTimeout(flushTimer); flushTimer = setTimeout(flush, 350);
+}
+function flush() {
+  for (const [key, j] of [...pending]) {
+    if (inflight.has(key)) continue;
+    pending.delete(key);
+    if (j !== null && j.length > 240000) { toast('That item is too big to save — shorten the pasted text.'); continue; }
+    inflight.set(key, j);
+    write(key, j);
+  }
+}
+async function write(key, j) {
+  const ref = store.db.doc(key);
+  try {
+    if (j === null) await ref.delete(); else await ref.set(JSON.parse(j));
+    if (j === null) delete synced[key]; else synced[key] = j;
+    retries[key] = 0;
+    if (store.error) { store.error = ''; scheduleRender(); }
+  } catch (e) {
+    const code = e?.code;
+    if (code === 'invalid_argument' || code === 'not_granted') { store.readonly = true; scheduleRender(); }
+    else if (code === 'quota_exceeded') toast('This board’s storage is full — delete old items to save new ones.');
+    else if ((retries[key] = (retries[key] || 0) + 1) <= 2 && !pending.has(key)) { pending.set(key, j); setTimeout(flush, 1200 + Math.random() * 1800); }
+    else { store.error = 'Some changes haven’t saved yet. Check your connection.'; scheduleRender(); }
+  } finally {
+    inflight.delete(key);
+    if (pending.has(key)) setTimeout(flush, 50);
+  }
+}
+function saveLocal() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+  catch { toast('Couldn’t save on this device — storage may be full.'); }
+}
+function loadLocal() {
+  try { const t = localStorage.getItem(LS_KEY); return t ? JSON.parse(t) : null; }
+  catch { return undefined; }
+}
+function applySnap(coll, snap) {
+  const ids = new Set();
+  let changed = false;
+  for (const d of snap.docs) {
+    const key = coll + '/' + d.id; ids.add(key);
+    if (pending.has(key) || inflight.has(key)) continue;
+    const body = d.data(); if (!body) continue;
+    const j = stable(body);
+    if (synced[key] === j) continue;
+    synced[key] = j; changed = true;
+    const obj = JSON.parse(j);
+    if (coll === 'meta') { if (d.id === 'settings') { delete obj.id; S.settings = { ...DEFAULT_SETTINGS, ...obj }; } continue; }
+    obj.id = d.id;
+    if (coll === 'cases') fixCase(obj);
+    const arr = S[coll], i = arr.findIndex(x => x.id === d.id);
+    if (i >= 0) arr[i] = obj; else arr.push(obj);
+  }
+  if (!snap.metadata?.fromCache) {
+    for (const key of Object.keys(synced)) {
+      if (!key.startsWith(coll + '/') || ids.has(key) || pending.has(key) || inflight.has(key)) continue;
+      delete synced[key]; changed = true;
+      const id = key.slice(coll.length + 1);
+      if (coll === 'meta') S.settings = { ...DEFAULT_SETTINGS };
+      else S[coll] = S[coll].filter(x => x.id !== id);
+    }
+  }
+  return changed;
+}
+function subscribe() {
+  const got = new Set(), conf = new Set();
+  const timer = setTimeout(() => { if (!store.confirmed) { store.slow = true; scheduleRender(); } }, 10000);
+  for (const coll of SYNC) {
+    store.db.collection(coll).onSnapshot(snap => {
+      const changed = applySnap(coll, snap);
+      got.add(coll);
+      if (!snap.metadata?.fromCache) conf.add(coll);
+      const wasReady = store.ready;
+      store.ready = got.size === SYNC.length;
+      if (conf.size === SYNC.length && !store.confirmed) { store.confirmed = true; store.slow = false; clearTimeout(timer); }
+      if (changed || store.ready !== wasReady || store.confirmed) scheduleRender();
+    }, err => {
+      clearTimeout(timer);
+      store.error = err?.code === 'revoked' ? 'This board lost its connection to saved data. Reopen it to reconnect.' : 'Couldn’t reach the saved board.';
+      store.slow = false;
+      scheduleRender();
+    });
+  }
+}
+async function initStorage() {
+  if (inClaude) {
+    store.mode = 'connecting'; render();
+    const slow = setTimeout(() => { store.slow = true; render(); }, 10000);
+    let db = null;
+    try { db = await window.claude.use('db'); } catch { db = null; }
+    clearTimeout(slow); store.slow = false;
+    if (db) { store.db = db; store.mode = 'db'; render(); subscribe(); return; }
+  }
+  const data = loadLocal();
+  store.mode = data === undefined ? 'memory' : 'local';
+  if (data) S = normalize(data);
+  store.ready = store.confirmed = true;
+  render();
+}
+
+/* ---------- capabilities: Claude + downloads ---------- */
+let AI = null, aiImages = false, aiImageTypes = 'image/png,image/jpeg', DL = null;
+function initCaps() {
+  if (!inClaude) return;
+  window.claude.use('sample').then(async s => {
+    if (!s) return;
+    AI = s;
+    try { const l = await s.limits(); if (l?.images) { aiImages = true; aiImageTypes = (l.images.mediaTypes || []).join(',') || aiImageTypes; } } catch { /* text only */ }
+    scheduleRender();
+  }).catch(() => {});
+  window.claude.use('downloads').then(d => { DL = d; }).catch(() => {});
+}
+function aiError(e) {
+  const code = e?.code;
+  if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(code)) { AI = null; toast('Claude isn’t available on this board.'); render(); return; }
+  if (code === 'cancelled') return;
+  toast({
+    rate_limited: 'Claude is busy or you’ve hit a usage limit — try again later.',
+    session_expired: 'Sign in to Claude again, then retry.',
+    refused: 'Claude declined that one — try rephrasing.',
+    invalid_json: 'Claude’s answer didn’t come back in a usable shape — try again.',
+    prompt_too_large: 'That’s too much text at once — try a shorter paste.',
+    image_rejected: 'Claude couldn’t use that image — try a PNG or JPEG screenshot.',
+    images_unavailable: 'Images can’t be sent to Claude here.',
+    empty_completion: 'Claude came back empty — try asking for less.',
+  }[code] || 'Claude couldn’t finish that — try again.');
+}
+
+/* ---------- render loop ---------- */
+const main = $('#main'), side = $('#side'), tabbar = $('#tabbar'), dlg = $('#dlg'), cfm = $('#cfm');
+const drafts = {};          // text typed into quick-add and paste boxes, kept across renders
+const aiBusy = {};
+let route = { name: 'home' }, lastRouteKey = '', renderQueued = false, deferRender = false, restoreForm = null;
+function parseRoute() {
+  const h = location.hash.slice(1);
+  let m;
+  if (['cases', 'calendar', 'data'].includes(h)) return { name: h };
+  if ((m = h.match(/^case-([A-Za-z0-9]+)$/))) return { name: 'case', id: m[1] };
+  if ((m = h.match(/^docs-([A-Za-z0-9]+)$/))) return { name: 'docs', id: m[1] };
+  if ((m = h.match(/^dispute-([A-Za-z0-9]+)$/))) return { name: 'dispute', id: m[1] };
+  return { name: 'home' };
+}
+const typing = () => { const a = document.activeElement; return !!a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'radio'; };
+function scheduleRender() {
+  if (typing()) { deferRender = true; return; }   // never rebuild a field someone is typing in
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; render(); });
+}
+function render() {
+  deferRender = false;
+  const a = document.activeElement, fk = a?.dataset?.focus;
+  let sel = null;
+  if (fk) try { sel = [a.selectionStart, a.selectionEnd]; } catch { sel = null; }
+  const keep = {};
+  $$('[data-keep]', main).forEach(el => { keep[el.dataset.keep] = [el.scrollTop, el.scrollLeft]; });
+  main.innerHTML = '<div class="wrap">' + view().s + '</div>';
+  $$('[data-keep]', main).forEach(el => { const k = keep[el.dataset.keep]; if (k) { el.scrollTop = k[0]; el.scrollLeft = k[1]; } });
+  if (fk) {
+    const el = main.querySelector(`[data-focus="${CSS.escape(fk)}"]`);
+    if (el) { el.focus({ preventScroll: true }); if (sel && sel[0] != null) try { el.setSelectionRange(sel[0], sel[1]); } catch { /* not a text field */ } }
+  }
+  renderNav();
+  const rk = route.name + ':' + (route.id || '') + ':' + isReadyView();
+  if (rk !== lastRouteKey) { lastRouteKey = rk; afterRoute(); }
+  if (restoreForm && isReadyView()) { const f = restoreForm; restoreForm = null; setTimeout(() => FORMS[f.name] && openForm(f.name, f.args, f.values), 0); }
+}
+const isReadyView = () => store.ready && !(store.mode === 'connecting' || store.mode === 'boot');
+function afterRoute() {
+  if (route.name === 'case') {
+    const tl = $('.tl', main), m = tl && $('.today-line', tl);
+    if (tl && m) tl.scrollTop = Math.max(0, m.offsetTop - 70);
+  }
+  if (route.name === 'dispute') { const r = $('.xrow', main); if (r) r.scrollLeft = r.scrollWidth; }
+}
+function view() {
+  if (!isReadyView()) return viewLoading();
+  if (store.mode === 'db' && !store.confirmed && !hasData()) return viewLoading();
+  if (!S.settings.startedAt && !hasData()) return viewWelcome();
+  switch (route.name) {
+    case 'cases': return viewCases();
+    case 'case': return viewCase();
+    case 'docs': return viewDocs();
+    case 'dispute': return viewDispute();
+    case 'calendar': return viewCalendar();
+    case 'data': return viewData();
+    default: return viewHome();
+  }
+}
+const NAV = [['home', 'Home', 'home'], ['cases', 'Cases', 'cases'], ['calendar', 'Calendar', 'cal'], ['data', 'Backup & settings', 'data']];
+function renderNav() {
+  const cur = ['case', 'docs', 'dispute'].includes(route.name) ? 'cases' : route.name;
+  const cid = route.name === 'dispute' ? S.disputes.find(d => d.id === route.id)?.caseId : route.id;
+  const ready = isReadyView() && (S.settings.startedAt || hasData());
+  side.innerHTML = html`<nav>
+    ${NAV.map(([k, l, ic]) => html`<a class="nav" href="#${k}" aria-current="${cur === k && !(cid && k === 'cases' && route.name !== 'cases') ? 'page' : 'false'}">${ICON(ic)}<span>${l}</span></a>`)}
+    ${ready ? html`<div class="side-h"><span>Active cases</span><button class="icon-btn sm" data-act="edit" data-form="case" aria-label="New case or matter">${ICON('plus')}</button></div>
+    ${activeCases().map(c => html`<a class="nav sub" href="#case-${c.id}" aria-current="${cid === c.id ? 'page' : 'false'}"><i class="dot" style="--c:${c.color}"></i><span>${c.short || c.name}</span></a>`)}` : ''}
+  </nav>`.s;
+  tabbar.innerHTML = NAV.map(([k, l, ic]) => html`<a href="#${k}" aria-current="${cur === k ? 'page' : 'false'}">${ICON(ic)}<span>${k === 'data' ? 'Backup' : l}</span></a>`.s).join('');
+  const st = $('#status');
+  const [cls, label] = store.mode === 'db' ? (store.error ? ['warn', 'Not syncing'] : store.readonly ? ['warn', 'View only'] : ['', 'Shared board'])
+    : store.mode === 'local' ? ['', inClaude ? 'This browser only' : 'On this device'] : store.mode === 'memory' ? ['off', 'Not saving'] : ['warn', 'Connecting'];
+  st.className = 'status ' + cls;
+  st.innerHTML = html`<i></i><span>${label}</span>`.s;
+}
+function commit() { persist(); render(); }
+
+/* ---------- toasts, confirm, copy, save ---------- */
+let toastT = 0;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200);
+}
+function confirmDlg(msg, okLabel = 'OK', danger = true) {
+  return new Promise(res => {
+    cfm.innerHTML = html`<div class="sheet"><div class="body"><p style="font-size:17px;margin:18px 0 6px">${msg}</p></div>
+      <footer><span class="sp"></span><button class="btn" data-v="0">Cancel</button><button class="btn ${danger ? 'dangerfill' : 'primary'}" data-v="1">${okLabel}</button></footer></div>`.s;
+    let done = false;
+    const finish = v => { if (done) return; done = true; if (cfm.open) cfm.close(); res(v); };
+    cfm.onclick = e => { const b = e.target.closest('[data-v]'); if (b) finish(b.dataset.v === '1'); };
+    cfm.oncancel = () => finish(false);
+    cfm.showModal();
+  });
+}
+async function copyText(text, okMsg = 'Copied') {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); return true; }
+  catch { showText('Copy this', 'Your browser blocked the copy button. Select the text below and copy it.', text); return false; }
+}
+function showText(title, intro, text) {
+  cur = { custom: 'text' };
+  dlg.className = 'wide';
+  dlg.innerHTML = html`<div class="sheet"><header><h2>${title}</h2><button type="button" class="icon-btn" data-close aria-label="Close">${ICON('x')}</button></header>
+    <div class="body"><p class="intro">${intro}</p><textarea class="big" rows="14" readonly id="copy-area">${text}</textarea></div>
+    <footer><span class="sp"></span><button class="btn primary" data-close>Done</button></footer></div>`.s;
+  if (!dlg.open) dlg.showModal();
+  const ta = $('#copy-area'); ta.focus(); ta.select();
+}
+async function saveFile(name, text) {
+  if (inClaude) {
+    if (DL) {
+      try { await DL.save({ filename: name, data: text }); return true; }
+      catch (e) { if (e?.code === 'declined' || e?.code === 'rate_limited') return false; }
+    }
+    showText('Copy this', 'Saving files isn’t available here, so copy the text and keep it somewhere safe (a note, a file, an email to yourself).', text);
+    return false;
+  }
+  const type = name.endsWith('.json') ? 'application/json' : 'text/markdown';
+  try {
+    const file = new File([text], name, { type });
+    const touch = navigator.maxTouchPoints > 1;
+    if (touch && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: name }); return true; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = name;
+    document.body.append(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+    return true;
+  } catch (e) {
+    if (e?.name === 'AbortError') return false;
+    showText('Copy this', 'Couldn’t save the file here, so copy the text instead.', text);
+    return false;
+  }
+}
+
+/* =====================================================================
+   Views
+   ===================================================================== */
+const chk = (o, checked, label = 'Done') => html`<label class="ckw"><input type="checkbox" class="check" data-chg="toggle" ${attrs(o)} ${checked ? 'checked' : ''} aria-label="${label}"></label>`;
+const caseChip = c => c ? html`<a class="chip" href="#case-${c.id}" style="--c:${c.color}"><i class="dot"></i>${c.short || c.name}</a>` : '';
+const caseOptsHtml = (sel, blankLabel = 'General') => html`<option value="">${blankLabel}</option>${activeCases().map(c => html`<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${c.short || c.name}</option>`)}`;
+const segBtns = (act, cur, opts) => html`<div class="seg">${opts.map(([v, l]) => html`<button class="${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`)}</div>`;
+const quick = (name, key, ph, extra = {}, select = '') => html`<form class="quick" data-quick="${name}" ${attrs(extra)}><input data-focus="${key}" name="t" value="${drafts[key] || ''}" placeholder="${ph}" autocomplete="off" enterkeyhint="done" aria-label="${ph}">${select}<button class="icon-btn" aria-label="Add">${ICON('plus')}</button></form>`;
+const linkBtn = (url, label) => safeUrl(url) ? html`<a class="btn" href="${safeUrl(url)}" target="_blank" rel="noopener">${ICON('ext')}${label}</a>` : '';
+const notFound = msg => html`<section class="panel"><h1>Not here</h1><p>${msg}</p><a class="btn" href="#home">Go home</a></section>`;
+
+function banners(onData = false) {
+  const out = [];
+  if (store.readonly) out.push(html`<div class="banner">You can view this board but not change it. Ask its owner for Contributor access to edit.</div>`);
+  if (store.error) out.push(html`<div class="banner warn">${ICON('alert')}<span>${store.error}</span></div>`);
+  if (store.mode === 'memory') out.push(html`<div class="banner warn">${ICON('alert')}<span>This copy can’t save. Changes disappear when you close it — use <a href="#data">Backup</a> to keep them.</span></div>`);
+  if (store.mode === 'local' && inClaude && !onData) out.push(html`<div class="banner">${ICON('alert')}<span>Saved in this browser only, and not shared. <a href="#data">Why?</a></span></div>`);
+  else if (store.mode === 'local' && !onData && hasData() && (!S.settings.lastBackup || (Date.now() - new Date(S.settings.lastBackup)) > 14 * 864e5))
+    out.push(html`<div class="banner">${ICON('alert')}<span>Your board lives only on this device. <a href="#data">Save a backup</a> now and then.</span></div>`);
+  return out;
+}
+function viewLoading() {
+  const msg = store.error || (store.slow ? 'Still connecting to your saved board… it will appear as soon as it’s reachable.' : 'Loading your board…');
+  return html`<div class="loading">${store.error ? '' : html`<div class="spin"></div>`}<p>${msg}</p></div>`;
+}
+function viewWelcome() {
+  return html`<section class="panel welcome">
+    <h1>Set up your board</h1>
+    <p class="sub">One page for the two of you: what’s due across your cases, what to talk about, who has room, and how each dispute is playing out.</p>
+    <div class="field"><label for="su-me">Your name</label><input id="su-me" data-focus="su-me" value="${drafts['su-me'] || ''}" placeholder="e.g. Sam" autocomplete="given-name"></div>
+    <div class="field"><label for="su-pt">Who you’re sharing it with</label><input id="su-pt" data-focus="su-pt" value="${drafts['su-pt'] || ''}" placeholder="e.g. Alex"></div>
+    <div class="row"><button class="btn primary" data-act="setup" data-mode="sample">Start with sample cases</button><button class="btn" data-act="setup" data-mode="empty">Start empty</button></div>
+    <p class="hint" style="margin-top:16px">${modeText()}</p>
+  </section>`;
+}
+function modeText() {
+  if (store.mode === 'db') return 'Saved to this artifact. Everyone you share it with as a Contributor or Editor sees and edits the same board.';
+  if (store.mode === 'local' && inClaude) return 'Saved in this browser only. This copy of the artifact isn’t set up for shared storage, so nothing here reaches anyone else.';
+  if (store.mode === 'local') return 'Saved in this browser on this device. Nothing is sent anywhere.';
+  return 'This copy can’t save anything — changes disappear when you close it.';
+}
+
+/* ---------- Home: “our main page” ---------- */
+function upcoming(days = 21) {
+  const t = today(), end = addDays(t, days), out = [];
+  for (const c of activeCases()) {
+    for (const e of c.timeline) if (e.date && !e.done && e.date <= end && (e.date >= t || ['deadline', 'filing'].includes(e.kind)))
+      out.push({ date: e.date, title: e.title, who: e.owner, flag: e.flag, c, kind: e.kind });
+    for (const a of c.assignments) if (a.due && !a.done && a.due <= end)
+      out.push({ date: a.due, title: a.text, who: a.who, c, kind: 'assignment' });
+  }
+  return out.sort((a, b) => byDate(a, b) || (b.flag ? 1 : 0) - (a.flag ? 1 : 0));
+}
+function viewHome() {
+  const t = today(), up = upcoming(21);
+  const soon = up.filter(x => daysUntil(x.date) <= 14).length;
+  const topics = S.topics.filter(x => !x.done).length;
+  return html`${banners()}
+  <section class="hero">
+    <h1>${meName()} &amp; ${ptName()}</h1>
+    <p class="sub">${fmtLong(t)} · ${plural(soon, 'date')} in the next two weeks · ${plural(topics, 'topic')} to discuss</p>
+  </section>
+  ${hasSample() ? html`<p class="sample-note">Showing made-up sample cases. <a href="#data">Remove them</a> when you’re ready.</p>` : ''}
+  <section class="panel nextup">
+    <header><h2>Next up across our cases</h2><a class="btn sm" href="#calendar">${ICON('cal')}Calendar</a></header>
+    ${up.length ? html`<table class="ruled stack"><thead><tr><th>Date</th><th>When</th><th>What</th><th>Case</th><th>Who</th></tr></thead><tbody>
+      ${up.slice(0, 12).map(x => html`<tr><td class="when">${x.flag ? html`<span class="mark">${fmtDow(x.date)}</span>` : fmtDow(x.date)}</td><td>${relLabel(x.date)}</td>
+        <td><a class="t" href="#case-${x.c.id}">${x.kind === 'assignment' ? 'Assignment: ' : ''}${x.title}</a></td><td>${caseChip(x.c)}</td><td>${x.who || ''}</td></tr>`)}
+    </tbody></table>
+    <ul class="uplist">${up.slice(0, 12).map(x => html`<li><a href="#case-${x.c.id}" style="--c:${x.c.color}"><span class="ud"><b class="${x.flag ? 'mark' : ''}">${fmtDow(x.date)}</b>${relLabel(x.date)}</span><span class="ut"><span>${x.kind === 'assignment' ? 'Assignment: ' : ''}${x.title}</span><span class="meta"><i class="dot"></i>${x.c.short || x.c.name}${x.who ? ' · ' + x.who : ''}</span></span></a></li>`)}</ul>${up.length > 12 ? html`<p class="foot">${up.length - 12} more in the next three weeks — see the <a href="#calendar">calendar</a>.</p>` : ''}`
+    : html`<p class="empty">Nothing due in the next three weeks. Dates come from each case’s timeline and assignments.</p>`}
+  </section>
+  <div class="hgrid"><div class="hcol">${panelTopics()}${panelAvailability()}${panelStaffing()}</div><div class="hcol">${panelSoon()}${panelNonClient()}</div></div>`;
+}
+function panelTopics() {
+  const open = S.topics.filter(x => !x.done), done = S.topics.length - open.length;
+  return html`<section class="panel p-topics">
+    <header><h2>Topics to discuss</h2><span class="count">${open.length}</span></header>
+    ${quick('topic', 'q-topic', 'Add a topic for us…', {}, html`<select name="c" data-focus="q-topic-c" aria-label="Case">${caseOptsHtml(drafts['q-topic-c'] || '')}</select>`)}
+    <ul class="list">${open.map(x => html`<li class="item">${chk({ coll: 'topics', id: x.id }, false, 'Discussed')}<button class="txt" data-act="edit" data-form="topic" data-id="${x.id}"><span>${x.text}</span>${caseById(x.caseId) ? html`<span class="meta">${caseById(x.caseId).short || caseById(x.caseId).name}</span>` : ''}</button></li>`)}</ul>
+    ${!open.length ? html`<p class="empty">Nothing queued up.</p>` : ''}
+    ${done ? html`<p class="foot">${done} discussed · <button class="linkbtn" data-act="clearTopics">Clear</button></p>` : ''}
+  </section>`;
+}
+function calItems(from, to, filter = 'all') {
+  const out = [];
+  const push = (day, o) => { if (day >= from && day <= to) out.push({ day, ...o }); };
+  if (filter === 'all' || filter === 'cases') for (const c of activeCases()) {
+    for (const e of c.timeline) if (e.date) push(e.date, { title: e.title, color: c.color, href: '#case-' + c.id, cname: c.short || c.name, done: e.done, flag: e.flag });
+    for (const a of c.assignments) if (a.due && !a.done) push(a.due, { title: (a.who ? a.who + ': ' : '') + a.text, color: c.color, href: '#case-' + c.id, cname: c.short || c.name });
+  }
+  if (filter === 'all' || filter === 'travel') for (const x of S.travel) {
+    if (!x.start) continue;
+    let d = x.start < from ? from : x.start; const end = (x.end && x.end >= x.start ? x.end : x.start);
+    for (let n = 0; d <= end && d <= to && n < 400; n++, d = addDays(d, 1)) push(d, { title: whoName(x.who) + ': ' + x.title, color: '#57534e', form: 'travel', id: x.id, tag: 'Travel' });
+  }
+  if (filter === 'all' || filter === 'other') for (const x of S.nonclient) if (x.due && !x.done) push(x.due, { title: x.title, color: '#7a4bb3', form: 'nonclient', id: x.id, tag: whoName(x.who) });
+  return out;
+}
+const calLi = x => html`<li class="ai ${x.done ? 'done' : ''}">${x.href
+  ? html`<a href="${x.href}" style="--c:${x.color}"><i class="dot"></i><span>${x.flag ? html`<span class="mark">${x.title}</span>` : x.title}</span><span class="meta">${x.cname}</span></a>`
+  : html`<button data-act="edit" data-form="${x.form}" data-id="${x.id}" style="--c:${x.color}"><i class="dot"></i><span>${x.title}</span><span class="meta">${x.tag}</span></button>`}</li>`;
+function agenda(items) {
+  const days = groupBy(items, 'day'), keys = Object.keys(days).sort();
+  return keys.length ? html`<div class="agenda">${keys.map(k => html`<div class="aday"><div class="adate"><b>${fmt(k, { weekday: 'short' })}</b><span>${fmt(k, { month: 'short', day: 'numeric' })}</span></div><ul>${days[k].map(calLi)}</ul></div>`)}</div>` : '';
+}
+function panelSoon() {
+  const t = today(), items = calItems(t, addDays(t, 13));
+  return html`<section class="panel p-cal">
+    <header><h2>Calendar</h2><button class="btn sm" data-act="edit" data-form="travel">${ICON('plus')}Travel</button></header>
+    <p class="hint">Our case schedules and travel for the next two weeks. <a href="#calendar">Month view</a></p>
+    ${agenda(items) || html`<p class="empty">Nothing scheduled in the next two weeks.</p>`}
+  </section>`;
+}
+function capacity(who) {
+  const pts = { light: 1, moderate: 2, heavy: 3 }, t = today();
+  const mine = S.solo.filter(s => s.who === who && !(s.until && s.until < t)).sort((a, b) => (pts[b.load] || 0) - (pts[a.load] || 0));
+  const score = mine.reduce((n, s) => n + (pts[s.load] || 1), 0);
+  const lvl = score <= 2 ? 1 : score <= 5 ? 2 : 3;
+  return { mine, lvl, label: ['', 'Has room', 'Busy', 'Stretched'][lvl] };
+}
+function panelAvailability() {
+  const t = today(), end = addDays(t, 21);
+  const col = who => {
+    const cap = capacity(who);
+    const away = S.travel.filter(x => x.start && (x.who === who || x.who === 'both') && (x.end || x.start) >= t && x.start <= end).sort((a, b) => a.start.localeCompare(b.start));
+    return html`<div class="person">
+      <div class="ph2"><b>${whoName(who)}</b><span class="cap l${cap.lvl}">${cap.label}</span></div>
+      <div class="meter l${cap.lvl}" aria-hidden="true">${[1, 2, 3].map(n => html`<i class="${n <= cap.lvl ? 'on' : ''}"></i>`)}</div>
+      <ul class="list">${cap.mine.map(s => html`<li class="item"><button class="txt" data-act="edit" data-form="solo" data-id="${s.id}"><span>${s.name}</span><span class="meta">${LOADL[s.load] || ''}${s.until ? ' · through ' + fmtSmart(s.until) : ''}</span></button></li>`)}</ul>
+      ${!cap.mine.length ? html`<p class="empty">Nothing on the side.</p>` : ''}
+      ${away.map(x => html`<p class="away"><b>Away ${fmtRange(x.start, x.end)}</b> · ${x.title}</p>`)}
+      <button class="linkbtn" data-act="edit" data-form="solo" data-who="${who}">${ICON('plus')}Add a matter</button>
+    </div>`;
+  };
+  return html`<section class="panel p-avail">
+    <header><h2>Matters we’re not doing together</h2></header>
+    <p class="hint">What each of us has on the side, so we can see each other’s availability.</p>
+    <div class="avail">${col('me')}${col('partner')}</div>
+  </section>`;
+}
+function panelNonClient() {
+  const open = S.nonclient.filter(x => !x.done), done = S.nonclient.length - open.length;
+  const groups = NC_CATS.map(cat => [cat, open.filter(x => (NC_CATS.includes(x.category) ? x.category : 'Other') === cat).sort(byDue)]).filter(([, xs]) => xs.length);
+  return html`<section class="panel p-nc">
+    <header><h2>Non-client work</h2><button class="icon-btn" data-act="edit" data-form="nonclient" aria-label="Add non-client work">${ICON('plus')}</button></header>
+    <p class="hint">Business development, research and training, teaching.</p>
+    ${groups.length ? groups.map(([cat, xs]) => html`<h3 class="sh">${cat}</h3><ul class="list">${xs.map(x => html`<li class="item">${chk({ coll: 'nonclient', id: x.id }, false)}<button class="txt" data-act="edit" data-form="nonclient" data-id="${x.id}"><span>${x.title}</span><span class="meta">${[whoName(x.who), x.due && 'due ' + fmtSmart(x.due)].filter(Boolean).join(' · ')}</span></button></li>`)}</ul>`) : html`<p class="empty">Nothing yet.</p>`}
+    ${done ? html`<p class="foot">${done} done · <button class="linkbtn" data-act="clearColl" data-coll="nonclient">Clear</button></p>` : ''}
+  </section>`;
+}
+function panelStaffing() {
+  const open = S.staffing.filter(x => x.status !== 'resolved');
+  const done = S.staffing.length - open.length;
+  return html`<section class="panel p-staff">
+    <header><h2>Staffing</h2><span class="count">${open.length}</span></header>
+    <p class="hint">Staffing issues on our cases. Each case’s team section adds to this list.</p>
+    ${quick('staffing', 'q-staff', 'Add a staffing issue…', {}, html`<select name="c" data-focus="q-staff-c" aria-label="Case">${caseOptsHtml(drafts['q-staff-c'] || '', 'Any case')}</select>`)}
+    <ul class="list">${open.map(x => html`<li class="item">${chk({ coll: 'staffing', id: x.id, field: 'status', on: 'resolved', off: 'open' }, false, 'Resolved')}<button class="txt" data-act="edit" data-form="staffing" data-id="${x.id}"><span>${x.text}</span>${caseById(x.caseId) ? html`<span class="meta">${caseById(x.caseId).short || caseById(x.caseId).name}</span>` : ''}</button></li>`)}</ul>
+    ${!open.length ? html`<p class="empty">No open staffing issues.</p>` : ''}
+    ${done ? html`<p class="foot">${done} resolved · <button class="linkbtn" data-act="clearColl" data-coll="staffing">Clear</button></p>` : ''}
+  </section>`;
+}
+
+/* ---------- Cases at a glance ---------- */
+let casesFilter = 'active';
+function nextFor(c, n = 5) {
+  const t = today(), evs = c.timeline.filter(e => e.date && !e.done);
+  const over = evs.filter(e => e.date < t && ['deadline', 'filing'].includes(e.kind)).sort(byDate);
+  const up = evs.filter(e => e.date >= t).sort(byDate);
+  return [...over, ...up.slice(0, n), ...up.slice(n).filter(e => e.flag).slice(0, 3)];
+}
+function ballChip(d, last) {
+  if (d.stage === 'Resolved') return html`<span class="chip ok">Resolved</span>`;
+  if (!last) return html`<span class="chip">Nothing logged yet</span>`;
+  return last.party === 'they' ? html`<span class="chip hot">Our move</span>` : html`<span class="chip">Waiting on them</span>`;
+}
+const stageChip = d => html`<span class="chip ${d.stage === 'Resolved' ? 'ok' : d.stage === 'Before the court' || d.stage === 'Impasse' ? 'dark' : ''}">${d.stage || 'Brewing'}</span>`;
+function viewCases() {
+  const list = S.cases.filter(c => casesFilter === 'closed' ? c.status === 'closed' : c.status !== 'closed')
+    .sort((a, b) => (nextFor(a, 1)[0]?.date || '9999').localeCompare(nextFor(b, 1)[0]?.date || '9999'));
+  return html`${banners()}
+  <header class="phead"><div><h1>Cases &amp; matters</h1><p class="sub">At a glance: live issues, due dates, upcoming assignments and what we’ve put off.</p></div>
+    <div class="acts">${segBtns('casesFilter', casesFilter, [['active', 'Active'], ['closed', 'Closed']])}<button class="btn primary" data-act="edit" data-form="case">${ICON('plus')}New case or matter</button></div></header>
+  ${list.length ? html`<div class="cgrid">${list.map(caseCard)}</div>` : html`<section class="panel"><p class="empty">${casesFilter === 'closed' ? 'No closed cases.' : 'No cases yet. Add your first one.'}</p></section>`}`;
+}
+function caseCard(c) {
+  const next = nextFor(c, 3).slice(0, 3);
+  const issues = c.issues.filter(x => !x.done).sort((a, b) => (b.flag ? 1 : 0) - (a.flag ? 1 : 0));
+  const asg = c.assignments.filter(a => !a.done).sort(byDue).slice(0, 3);
+  const open = disputesOf(c.id).filter(d => d.stage !== 'Resolved');
+  const ourMove = open.filter(d => exchangesOf(d.id).at(-1)?.party === 'they').length;
+  return html`<a class="ccard" href="#case-${c.id}" style="--c:${c.color}">
+    <div class="cc-h"><i class="dot big"></i><h3>${c.name}</h3></div>
+    <p class="meta">${c.type === 'matter' ? 'Matter' : 'Case'} · ${c.phase}${c.client ? ' · for ' + c.client : ''}</p>
+    <div class="mini"><h4>Due next</h4>${next.length ? html`<ul>${next.map(e => html`<li><span class="d">${e.flag ? html`<span class="mark">${fmtSmart(e.date)}</span>` : fmtSmart(e.date)}</span><span class="t">${e.title}</span>${relLabel(e.date)}</li>`)}</ul>` : html`<p class="meta">No dates yet</p>`}</div>
+    <div class="mini"><h4>Live issues · ${issues.length}</h4>${issues.length ? html`<ul>${issues.slice(0, 3).map(x => html`<li><span class="t">${x.flag ? html`<b class="hotx">Hot: </b>` : ''}${x.text}</span></li>`)}</ul>` : html`<p class="meta">None</p>`}</div>
+    ${asg.length ? html`<div class="mini"><h4>Upcoming assignments</h4><ul>${asg.map(a => html`<li><span class="t">${a.text}</span><span class="meta">${[a.who, a.due && fmtSmart(a.due)].filter(Boolean).join(' · ')}</span></li>`)}</ul></div>` : ''}
+    ${c.putoff.length ? html`<div class="mini"><h4>Put off</h4><ul>${c.putoff.slice(0, 2).map(p => html`<li><span class="t">${p.text}</span>${p.until ? html`<span class="meta">revisit ${fmtSmart(p.until)}</span>` : ''}</li>`)}</ul></div>` : ''}
+    <footer class="cc-f"><span>${plural(open.length, 'open dispute')}</span>${ourMove ? html`<b class="hotx">· ${ourMove} waiting on us</b>` : ''}<span class="go">Open ${ICON('right')}</span></footer>
+  </a>`;
+}
+
+/* ---------- One case: the specific case tracker ---------- */
+function phaseSteps(c) {
+  const i = PHASES.indexOf(c.phase);
+  return html`<div class="steps" aria-label="Phase: ${c.phase}">${PHASES.map((p, j) => html`<span class="${j === i ? 'on' : j < i ? 'past' : ''}">${p}</span>`)}</div>`;
+}
+function viewCase() {
+  const c = caseById(route.id);
+  if (!c) return notFound('That case isn’t on this board any more.');
+  const on = k => c.sections.includes(k);
+  const next = nextFor(c), t = today();
+  const meta = [c.type === 'matter' ? 'Matter' : 'Case', c.client && 'Client: ' + c.client, c.adverse && 'Against: ' + c.adverse, c.oc && 'O.C.: ' + c.oc, c.court, c.caseNo, c.judge].filter(Boolean).join(' · ');
+  return html`${banners()}
+  <nav class="crumb"><a href="#cases">${ICON('left')}Cases</a></nav>
+  <header class="phead">
+    <div><h1><i class="dot big" style="--c:${c.color}"></i>${c.name}</h1><p class="sub">${meta}</p></div>
+    <div class="acts">
+      ${AI ? html`<button class="btn primary" data-act="ask" data-id="${c.id}">${ICON('spark')}Ask Claude</button>` : ''}
+      <button class="btn" data-act="copyCase" data-id="${c.id}">${ICON('copy')}Copy for Claude</button>
+      ${linkBtn(c.sharepoint, 'SharePoint')}${linkBtn(c.opus2, 'Opus 2')}
+      ${!safeUrl(c.sharepoint) ? html`<button class="btn ghost" data-act="edit" data-form="case" data-id="${c.id}">${ICON('plus')}SharePoint link</button>` : ''}
+      <button class="btn" data-act="edit" data-form="case" data-id="${c.id}">${ICON('edit')}Edit</button>
+    </div>
+  </header>
+  ${phaseSteps(c)}
+  <section class="panel nextband">
+    <header><h2>Next deadlines</h2><span class="hint">Flagged dates are highlighted</span>${on('timeline') ? '' : html`<button class="btn sm" data-act="edit" data-form="event" data-cid="${c.id}">${ICON('plus')}Date</button>`}</header>
+    ${next.length ? html`<ol class="nextlist">${next.map(e => html`<li class="${e.date < t ? 'over' : ''}"><button data-act="edit" data-form="event" data-cid="${c.id}" data-id="${e.id}"><span class="d ${e.flag ? 'mark' : ''}">${fmtDow(e.date)}</span>${relLabel(e.date)}<span class="t">${e.title}</span>${e.owner ? html`<span class="meta">${e.owner}</span>` : ''}</button></li>`)}</ol>`
+    : html`<p class="empty">No upcoming dates. Add them to the timeline below.</p>`}
+  </section>
+  <div class="cols">
+    <div class="col c1">${on('timeline') ? secTimeline(c) : ''}</div>
+    <div class="col c2">${on('glance') ? secGlance(c) : ''}${on('disputes') ? secDisputes(c) : ''}${on('claims') ? secClaims(c) : ''}</div>
+    <div class="col c3">${on('theory') ? secTheory(c) : ''}${on('players') ? secPlayers(c) : ''}${on('hotdocs') ? secHotdocs(c) : ''}${on('team') ? secTeam(c) : ''}</div>
+  </div>`;
+}
+function secGlance(c) {
+  const issues = c.issues.filter(x => !x.done).sort((a, b) => (b.flag ? 1 : 0) - (a.flag ? 1 : 0)), resolved = c.issues.length - issues.length;
+  const asg = c.assignments.filter(a => !a.done).sort(byDue), asgDone = c.assignments.length - asg.length;
+  const topics = S.topics.filter(x => x.caseId === c.id && !x.done);
+  return html`<section class="panel">
+    <header><h2>At a glance</h2></header>
+    <h3 class="sh">Live issues <span class="count">${issues.length}</span></h3>
+    ${quick('issue', 'q-issue-' + c.id, 'Add a live issue…', { cid: c.id })}
+    <ul class="list">${issues.map(x => html`<li class="item">${chk({ cid: c.id, sub: 'issues', id: x.id }, false, 'Resolved')}<button class="txt" data-act="edit" data-form="issue" data-cid="${c.id}" data-id="${x.id}"><span>${x.flag ? html`<b class="hotx">Hot: </b>` : ''}${x.text}</span></button></li>`)}</ul>
+    ${resolved ? html`<p class="foot">${resolved} resolved · <button class="linkbtn" data-act="clearDone" data-cid="${c.id}" data-sub="issues">Clear</button></p>` : ''}
+    <h3 class="sh">Upcoming assignments <span class="count">${asg.length}</span><span class="sp"></span><button class="icon-btn sm" data-act="edit" data-form="assignment" data-cid="${c.id}" aria-label="Add assignment">${ICON('plus')}</button></h3>
+    <ul class="list">${asg.map(a => html`<li class="item">${chk({ cid: c.id, sub: 'assignments', id: a.id }, false)}<button class="txt" data-act="edit" data-form="assignment" data-cid="${c.id}" data-id="${a.id}"><span>${a.text}</span><span class="meta">${[a.who, a.due && 'due ' + fmtSmart(a.due)].filter(Boolean).join(' · ')}${a.due ? ' ' : ''}</span></button>${a.due ? relLabel(a.due) : ''}</li>`)}</ul>
+    ${!asg.length ? html`<p class="empty">No open assignments.</p>` : ''}
+    ${asgDone ? html`<p class="foot">${asgDone} done · <button class="linkbtn" data-act="clearDone" data-cid="${c.id}" data-sub="assignments">Clear</button></p>` : ''}
+    <h3 class="sh">Things we’ve put off</h3>
+    ${quick('putoff', 'q-putoff-' + c.id, 'Add something we’re parking…', { cid: c.id })}
+    <ul class="list">${c.putoff.map(p => html`<li class="item"><button class="txt" data-act="edit" data-form="putoff" data-cid="${c.id}" data-id="${p.id}"><span>${p.text}</span>${p.until ? html`<span class="meta">revisit ${fmtSmart(p.until)}</span>` : ''}</button><button class="linkbtn" data-act="pickUp" data-cid="${c.id}" data-id="${p.id}">Pick up</button></li>`)}</ul>
+    ${topics.length ? html`<h3 class="sh">To discuss with ${ptName()}</h3><ul class="list">${topics.map(x => html`<li class="item">${chk({ coll: 'topics', id: x.id }, false, 'Discussed')}<button class="txt" data-act="edit" data-form="topic" data-id="${x.id}"><span>${x.text}</span></button></li>`)}</ul>` : ''}
+  </section>`;
+}
+function secTimeline(c) {
+  const t = today();
+  const dated = c.timeline.filter(e => e.date).sort(byDate), tbd = c.timeline.filter(e => !e.date);
+  const changes = c.timeline.flatMap(e => (e.history || []).map(h => ({ ...h, title: e.title }))).sort((a, b) => b.at.localeCompare(a.at));
+  let lastPhase = '', todayShown = false;
+  const rows = [];
+  for (const e of dated) {
+    if (!todayShown && e.date >= t) { rows.push(html`<div class="today-line">Today · ${fmtSmart(t)}</div>`); todayShown = true; }
+    if (e.phase !== lastPhase) { rows.push(html`<h3 class="ph">${e.phase || 'Other'}</h3>`); lastPhase = e.phase; }
+    rows.push(evRow(c, e, e.date < t));
+  }
+  if (!todayShown && dated.length) rows.push(html`<div class="today-line">Today · ${fmtSmart(t)}</div>`);
+  if (tbd.length) {
+    rows.push(html`<h3 class="ph">Not scheduled yet</h3>`);
+    for (const p of PHASES) for (const e of tbd.filter(x => x.phase === p)) rows.push(evRow(c, e, false));
+    for (const e of tbd.filter(x => !PHASES.includes(x.phase))) rows.push(evRow(c, e, false));
+  }
+  return html`<section class="panel" id="timeline">
+    <header><h2>Timeline</h2><button class="btn sm" data-act="schedOpen" data-cid="${c.id}">${ICON('paste')}Paste a schedule</button><button class="icon-btn" data-act="edit" data-form="event" data-cid="${c.id}" aria-label="Add a date">${ICON('plus')}</button></header>
+    ${quick('tl', 'q-tl-' + c.id, 'Add a date, e.g. 3/14 Opposition to MTD due', { cid: c.id })}
+    <div class="tl" data-keep="tl-${c.id}">${rows.length ? rows : html`<p class="empty">No dates yet. Type one above, paste a schedule, or <button class="linkbtn" data-act="milestones" data-cid="${c.id}">add the standard milestones</button>.</p>`}</div>
+    ${changes.length ? html`<details class="log"><summary>Change log · ${plural(changes.length, 'date change')}</summary><ul>${changes.slice(0, 25).map(h => html`<li><b>${h.title}</b>: ${fmtSmart(h.from)} → ${fmtSmart(h.to)} <span class="meta">· changed ${ago(h.at)}</span></li>`)}</ul></details>` : ''}
+  </section>`;
+}
+function evRow(c, e, past) {
+  const h = (e.history || []).at(-1);
+  const d = e.date;
+  return html`<div class="ev ${past ? 'past' : ''} ${e.done ? 'done' : ''} ${d ? '' : 'tbd'}">
+    ${chk({ cid: c.id, sub: 'timeline', id: e.id }, e.done)}
+    <button class="evb" data-act="edit" data-form="event" data-cid="${c.id}" data-id="${e.id}">
+      <span class="d">${d ? html`<span class="${e.flag && !past ? 'mark' : ''}">${fmtSmart(d)}</span><small>${fmt(d, { weekday: 'short' })}${!past && !e.done ? ' · ' + (daysUntil(d) === 0 ? 'today' : 'in ' + daysUntil(d) + 'd') : ''}</small>` : 'TBD'}</span>
+      <span class="t"><span>${e.title}</span><span class="meta">${[KINDL[e.kind], e.owner, e.source].filter(Boolean).join(' · ')}</span>${h ? html`<span class="chg">Moved from ${fmtSmart(h.from)} · ${ago(h.at)}</span>` : ''}</span>
+    </button>
+  </div>`;
+}
+function secDisputes(c) {
+  const ds = disputesOf(c.id), open = ds.filter(d => d.stage !== 'Resolved'), res = ds.filter(d => d.stage === 'Resolved');
+  const row = d => {
+    const last = exchangesOf(d.id).at(-1);
+    return html`<li><a class="drow" href="#dispute-${d.id}"><span class="dt">${d.title}</span>
+      <span class="dmeta">${stageChip(d)}${ballChip(d, last)}${last ? html`<span class="meta">Last: ${last.party === 'we' ? 'us' : 'them'}, ${last.medium.toLowerCase()}${last.date ? ', ' + fmtSmart(last.date) : ''}</span>` : ''}</span>
+      ${d.fightingOver ? html`<span class="dsum">Over ${trimDot(d.fightingOver)}.</span>` : ''}</a></li>`;
+  };
+  return html`<section class="panel">
+    <header><h2>Disputes</h2><button class="btn sm" data-act="edit" data-form="dispute" data-cid="${c.id}">${ICON('plus')}Dispute</button></header>
+    <p class="hint">What we’re fighting with O.C. over, where it stands and how it’s playing out.</p>
+    ${open.length ? html`<ul class="list">${open.map(row)}</ul>` : html`<p class="empty">No open disputes.</p>`}
+    ${res.length ? html`<details class="log"><summary>Resolved · ${res.length}</summary><ul class="list">${res.map(row)}</ul></details>` : ''}
+  </section>`;
+}
+function secClaims(c) {
+  const side = (s, title) => {
+    const cl = c.claims.filter(x => x.side === s && x.kind !== 'counter'), cc = c.claims.filter(x => x.side === s && x.kind === 'counter');
+    const li = x => html`<li class="item"><button class="txt" data-act="edit" data-form="claim" data-cid="${c.id}" data-id="${x.id}"><span>${x.name}</span>${x.status && x.status !== 'Live' ? html`<span class="meta">${x.status}</span>` : ''}</button></li>`;
+    return html`<div class="${s}"><h3>${title}</h3>
+      <ul class="list">${cl.map(li)}</ul>${!cl.length ? html`<p class="meta">None</p>` : ''}
+      ${cc.length ? html`<h4>Counterclaims</h4><ul class="list">${cc.map(li)}</ul>` : ''}
+      <button class="linkbtn" data-act="edit" data-form="claim" data-cid="${c.id}" data-side="${s}">${ICON('plus')}Add</button></div>`;
+  };
+  return html`<section class="panel"><header><h2>Claims</h2></header><div class="claims">${side('ours', 'Our claims')}${side('theirs', 'Their claims')}</div></section>`;
+}
+function secTheory(c) {
+  const th = c.theory || {};
+  const blank = ph => html`<button class="blank" data-act="edit" data-form="theory" data-cid="${c.id}">${ph}</button>`;
+  return html`<section class="panel">
+    <header><h2>Theory of the case</h2><button class="icon-btn" data-act="edit" data-form="theory" data-cid="${c.id}" aria-label="Edit theory">${ICON('edit')}</button></header>
+    <div class="theory"><p><span class="lbl">We win because</span>${th.weWin ? trimDot(th.weWin) + '.' : blank('add the reason')}</p>
+    <p><span class="lbl">They lose because</span>${th.theyLose ? trimDot(th.theyLose) + '.' : blank('add the reason')}</p></div>
+    ${th.themes?.length ? html`<h3 class="sh">Themes</h3><ol class="themes">${th.themes.map(x => html`<li>${x}</li>`)}</ol>` : ''}
+  </section>`;
+}
+function secPlayers(c) {
+  const groups = SIDES.map(([k]) => [k, c.players.filter(p => (p.side || 'ours') === k)]).filter(([, ps]) => ps.length);
+  return html`<section class="panel">
+    <header><h2>Key players</h2><button class="icon-btn" data-act="edit" data-form="player" data-cid="${c.id}" aria-label="Add key player">${ICON('plus')}</button></header>
+    <p class="hint">Who are our key witnesses — and theirs?</p>
+    <div class="plist">${groups.length ? groups.map(([k, ps]) => html`<h4>${SIDEL[k]}</h4><ul class="list">${ps.map(p => html`<li class="item"><button class="txt" data-act="edit" data-form="player" data-cid="${c.id}" data-id="${p.id}"><span><b>${p.name}</b>${p.org ? ', ' + p.org : ''}</span>${p.role ? html`<span class="meta">${p.role}</span>` : ''}</button>${safeUrl(p.link) ? html`<a class="icon-btn" href="${safeUrl(p.link)}" target="_blank" rel="noopener" aria-label="Open link for ${p.name}">${ICON('ext')}</a>` : ''}</li>`)}</ul>`) : html`<p class="empty">No one added yet.</p>`}</div>
+    ${safeUrl(c.opus2) ? html`<div class="linkrow"><a class="linkbtn" href="${safeUrl(c.opus2)}" target="_blank" rel="noopener">${ICON('ext')}Full witness list in Opus 2</a></div>` : ''}
+  </section>`;
+}
+function secHotdocs(c) {
+  const docs = [...c.hotdocs].sort(byDate);
+  return html`<section class="panel">
+    <header><h2>Hot docs</h2><span class="count">${docs.length}</span><button class="icon-btn" data-act="edit" data-form="hotdoc" data-cid="${c.id}" aria-label="Add hot doc">${ICON('plus')}</button></header>
+    <ul class="list">${docs.slice(0, 4).map(h => html`<li class="item"><button class="txt" data-act="edit" data-form="hotdoc" data-cid="${c.id}" data-id="${h.id}"><span><b>${h.title}</b></span><span class="meta">${[h.date && fmtSmart(h.date), h.ref].filter(Boolean).join(' · ')}${h.why ? ' — ' + h.why : ''}</span></button></li>`)}</ul>
+    ${!docs.length ? html`<p class="empty">No hot docs yet.</p>` : ''}
+    <div class="linkrow"><a class="btn sm" href="#docs-${c.id}">${ICON('doc')}${docs.length > 4 ? `All ${docs.length} hot docs` : 'Hot docs inventory'}</a></div>
+  </section>`;
+}
+function secTeam(c) {
+  const staff = S.staffing.filter(x => x.caseId === c.id && x.status !== 'resolved');
+  return html`<section class="panel">
+    <header><h2>Our team</h2><button class="icon-btn" data-act="edit" data-form="team" data-cid="${c.id}" aria-label="Add team member">${ICON('plus')}</button></header>
+    <p class="hint">Who’s doing what on the case.</p>
+    <ul class="list">${c.team.map(m => html`<li class="item"><button class="txt" data-act="edit" data-form="team" data-cid="${c.id}" data-id="${m.id}"><span><b>${m.name}</b>${m.role ? ' · ' + m.role : ''}</span>${m.doing ? html`<span class="meta">${m.doing}</span>` : ''}</button></li>`)}</ul>
+    ${!c.team.length ? html`<p class="empty">No one listed yet.</p>` : ''}
+    <h3 class="sh">Future staffing needs <span class="count">${staff.length}</span></h3>
+    ${quick('staffing', 'q-staff-' + c.id, 'Add a staffing need…', { cid: c.id })}
+    <ul class="list">${staff.map(x => html`<li class="item">${chk({ coll: 'staffing', id: x.id, field: 'status', on: 'resolved', off: 'open' }, false, 'Resolved')}<button class="txt" data-act="edit" data-form="staffing" data-id="${x.id}"><span>${x.text}</span></button></li>`)}</ul>
+  </section>`;
+}
+
+/* ---------- Hot docs inventory ---------- */
+let docsTag = '';
+function docsRows(c) {
+  const q = (drafts['dq-' + c.id] || '').toLowerCase().trim();
+  const rows = c.hotdocs.filter(h => (!docsTag || splitTags(h.tags).includes(docsTag)) && (!q || [h.title, h.ref, h.why, h.tags].join(' ').toLowerCase().includes(q))).sort(byDate);
+  if (!rows.length) return html`<p class="empty">${c.hotdocs.length ? 'No documents match.' : 'No hot docs yet. Add the documents that matter most, with a link to where each one lives.'}</p>`;
+  return html`<table class="ruled stack"><thead><tr><th>Date</th><th>Document</th><th>Ref</th><th>Why it matters</th><th>Tags</th></tr></thead><tbody>
+    ${rows.map(h => html`<tr class="clicky" tabindex="0" data-act="edit" data-form="hotdoc" data-cid="${c.id}" data-id="${h.id}">
+      <td class="when tnum">${h.date ? fmtSmart(h.date) : ''}</td>
+      <td><b>${h.title}</b>${safeUrl(h.link) ? html` <a class="ext" href="${safeUrl(h.link)}" target="_blank" rel="noopener" aria-label="Open ${h.title}">${ICON('ext')}</a>` : ''}</td>
+      <td class="tnum">${h.ref || ''}</td><td>${h.why || ''}</td><td>${splitTags(h.tags).map(t => html`<span class="chip sm">${t}</span> `)}</td></tr>`)}
+  </tbody></table>`;
+}
+function viewDocs() {
+  const c = caseById(route.id);
+  if (!c) return notFound('That case isn’t on this board any more.');
+  const tags = [...new Set(c.hotdocs.flatMap(h => splitTags(h.tags)))].sort();
+  if (docsTag && !tags.includes(docsTag)) docsTag = '';
+  return html`<nav class="crumb"><a href="#case-${c.id}">${ICON('left')}${c.short || c.name}</a></nav>
+  <header class="phead"><div><h1>Hot docs</h1><p class="sub">The key documents we’ve identified in ${c.name}.</p></div>
+    <div class="acts"><button class="btn primary" data-act="edit" data-form="hotdoc" data-cid="${c.id}">${ICON('plus')}Add hot doc</button></div></header>
+  <section class="panel">
+    <div class="filters"><input type="search" class="search" placeholder="Search title, ref, why or tags" data-focus="dq-${c.id}" data-live="docs" data-cid="${c.id}" value="${drafts['dq-' + c.id] || ''}" aria-label="Search hot docs">
+    ${tags.length ? html`<div class="chips"><button class="chip ${!docsTag ? 'on' : ''}" data-act="docsTag" data-v="">All</button>${tags.map(t => html`<button class="chip ${docsTag === t ? 'on' : ''}" data-act="docsTag" data-v="${t}">${t}</button>`)}</div>` : ''}</div>
+    <div id="docs-rows">${docsRows(c)}</div>
+  </section>`;
+}
+
+/* ---------- One dispute: the dispute tracker ---------- */
+function summaryHtml(d) {
+  const b = (v, ph) => v ? html`<b>${trimDot(v)}</b>` : html`<button class="blank" data-act="edit" data-form="dispute" data-id="${d.id}">${ph}</button>`;
+  return html`We’re fighting with O.C. over ${b(d.fightingOver, 'what?')}. We think ${b(d.weThink, 'our position')}; they think ${b(d.theyThink, 'their position')}. We think ${d.pushedBy === 'we' ? 'we’re' : 'they’re'} pushing this because ${b(d.why, 'the strategic reason')}.`;
+}
+const summaryText = d => `We’re fighting with O.C. over ${trimDot(d.fightingOver) || '[?]'}. We think ${trimDot(d.weThink) || '[?]'}; they think ${trimDot(d.theyThink) || '[?]'}. We think ${d.pushedBy === 'we' ? 'we’re' : 'they’re'} pushing this because ${trimDot(d.why) || '[?]'}.`;
+function exchangeCard(x, i) {
+  const we = x.party === 'we';
+  const addr = { yes: `Addressed ${we ? 'their' : 'our'} points`, partly: `Partly addressed ${we ? 'their' : 'our'} points`, no: `Didn’t address ${we ? 'their' : 'our'} points` }[x.addressed];
+  const link = safeUrl(x.sourceLink);
+  return html`<div class="xcol"><div class="round">${i === 0 ? 'Dispute start' : ordinal(i) + ' response'}</div>
+    <article class="x ${we ? 'we' : 'they'}">
+      <button class="xh" data-act="edit" data-form="exchange" data-id="${x.id}" data-did="${x.disputeId}" aria-label="Edit this move"><b>${we ? 'We' : 'They'}</b><span>${x.medium || ''}${x.date ? ' · ' + fmtSmart(x.date) : ''}</span>${ICON('edit')}</button>
+      <div class="xb">
+        ${x.position ? html`<p class="pos">${x.position}</p>` : html`<p class="meta">No position summarized yet — tap the header to add one.</p>`}
+        ${x.support?.length ? html`<ul class="sup">${x.support.map(s => html`<li>${s}</li>`)}</ul>` : ''}
+        ${i > 0 && addr ? html`<p class="addr"><b>${addr}</b>${x.addressedNote ? ' — ' + x.addressedNote : ''}</p>` : ''}
+      </div>
+      <footer class="xf">${link || x.sourceText
+        ? html`${link ? html`<a href="${link}" target="_blank" rel="noopener">${ICON('ext')}${x.sourceTitle || 'Open source'}</a>` : html`<span>${ICON('doc')}${x.sourceTitle || 'Pasted source'}</span>`}${x.sourceText ? html`<details><summary>Show the pasted text</summary><div class="src">${x.sourceText}</div></details>` : ''}`
+        : html`<span class="warn">${ICON('alert')}Needs a source${x.sourceTitle ? ': ' + x.sourceTitle : ''}</span>`}</footer>
+    </article></div>`;
+}
+function viewDispute() {
+  const d = S.disputes.find(x => x.id === route.id);
+  if (!d) return notFound('That dispute isn’t on this board any more.');
+  const c = caseById(d.caseId), xs = exchangesOf(d.id), last = xs.at(-1), resolved = d.stage === 'Resolved';
+  const others = S.disputes.filter(x => x.caseId === d.caseId && x.id !== d.id);
+  const rel = (d.relatedIds || []).map(id => S.disputes.find(x => x.id === id)).filter(Boolean);
+  const busyX = aiBusy['x-' + d.id], busyS = aiBusy['s-' + d.id];
+  return html`${banners()}
+  <nav class="crumb">${c ? html`<a href="#case-${c.id}">${ICON('left')}${c.short || c.name}</a>` : html`<a href="#cases">${ICON('left')}Cases</a>`}<span>· Dispute tracker</span></nav>
+  <header class="phead"><div><h1>${d.title}</h1>
+    <p class="statusline">${stageChip(d)}${ballChip(d, last)}<span class="meta">${plural(xs.length, 'move')}${last?.date ? ' · last ' + fmtSmart(last.date) : ''}${d.nextStep && !resolved ? ' · Next: ' + d.nextStep : ''}</span></p></div>
+    <div class="acts"><button class="btn" data-act="edit" data-form="dispute" data-id="${d.id}">${ICON('edit')}Edit</button></div></header>
+  <section class="panel summary">
+    <header><h2>In plain English</h2>${AI && xs.length ? html`<button class="btn sm" data-act="draftSummary" data-id="${d.id}" ${busyS ? 'disabled' : ''}>${ICON('spark')}${busyS ? 'Drafting…' : 'Draft with Claude'}</button>` : ''}</header>
+    <p class="plain">${summaryHtml(d)}</p>
+    <div class="relrow"><span class="meta">Related disputes:</span>${rel.length ? rel.map(r => html`<a class="chip" href="#dispute-${r.id}">${r.title}</a>`) : html`<span class="meta">none</span>`}
+      ${others.length ? html`<button class="linkbtn" data-act="edit" data-form="related" data-id="${d.id}">Link related</button><button class="linkbtn" data-act="edit" data-form="combine" data-id="${d.id}">Combine with another…</button>` : ''}</div>
+    ${d.combined?.length ? html`<p class="meta">This page also holds ${d.combined.map(x => `“${x.title}”`).join(', ')}, combined into it.</p>` : ''}
+  </section>
+  <section class="panel">
+    <header><h2>How it’s played out</h2><span class="hint">Each side’s position in order, with its source</span><span class="xnav"><button class="icon-btn" data-act="xscroll" data-dir="-1" aria-label="Earlier moves">${ICON('left')}</button><button class="icon-btn" data-act="xscroll" data-dir="1" aria-label="Later moves">${ICON('right')}</button></span></header>
+    <div class="xrow" data-keep="x-${d.id}" tabindex="0" aria-label="Moves in this dispute">
+      ${xs.map(exchangeCard)}
+      <div class="xcol"><div class="round">${xs.length ? ordinal(xs.length) + ' response' : 'Dispute start'}</div>
+        <div class="xadd">
+          <textarea id="paste-${d.id}" data-focus="paste-${d.id}" rows="7" placeholder="Paste the latest email, letter or meet-and-confer notes here…" aria-label="Paste the next move">${drafts['paste-' + d.id] || ''}</textarea>
+          <div class="row wrap">${AI ? html`<button class="btn primary" data-act="draftX" data-did="${d.id}" ${busyX ? 'disabled' : ''}>${ICON('spark')}${busyX ? 'Claude is reading…' : 'Draft with Claude'}</button>` : ''}
+            <button class="btn ${AI ? '' : 'primary'}" data-act="addX" data-did="${d.id}">${ICON('plus')}Add ${xs.length ? 'the next move' : 'the opening move'}</button></div>
+          <p class="meta">${AI ? 'Claude reads the paste and fills in the move for you to check. The pasted text is kept as the source.' : 'The pasted text is kept with the move as its source.'}</p>
+        </div></div>
+    </div>
+  </section>
+  <section class="panel resolution" style="margin-top:16px">
+    <header><h2>Resolved?</h2>${segBtns('setResolved', resolved ? 'yes' : 'no', [['no', 'No'], ['yes', 'Yes']])}</header>
+    ${resolved ? html`<p class="how"><b>How:</b> ${d.resolvedHow || 'not recorded'}${d.resolvedOn ? html` <span class="meta">· ${fmtSmart(d.resolvedOn)}</span>` : ''} <button class="linkbtn" data-act="edit" data-form="resolution" data-id="${d.id}">Edit</button></p>`
+    : html`<p class="hint" style="margin:8px 0 0">When it’s over, record how: agreed, ordered, dropped or overtaken.</p>`}
+  </section>`;
+}
+
+/* ---------- Calendar ---------- */
+const cal = { month: '', sel: '', filter: 'all' };
+function viewCalendar() {
+  const t = today();
+  if (!cal.month) cal.month = t.slice(0, 7);
+  if (!cal.sel) cal.sel = t;
+  const [y, m] = cal.month.split('-').map(Number);
+  const first = new Date(y, m - 1, 1), last = new Date(y, m, 0);
+  const from = ymd(new Date(y, m - 1, 1 - first.getDay())), to = ymd(new Date(y, m - 1, last.getDate() + (6 - last.getDay())));
+  const days = groupBy(calItems(from, to, cal.filter), 'day');
+  const cells = []; for (let d = from; d <= to; d = addDays(d, 1)) cells.push(d);
+  const selItems = calItems(cal.sel, cal.sel, cal.filter);
+  return html`<header class="phead"><div><h1>Calendar</h1><p class="sub">Case schedules, assignments, travel and non-client deadlines.</p></div>
+    <div class="acts"><button class="btn" data-act="edit" data-form="travel">${ICON('plus')}Travel</button></div></header>
+  <section class="panel">
+    <header class="calhead"><button class="icon-btn" data-act="calNav" data-d="-1" aria-label="Previous month">${ICON('left')}</button><h2>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2><button class="icon-btn" data-act="calNav" data-d="1" aria-label="Next month">${ICON('right')}</button><button class="btn sm" data-act="calNav" data-d="0">Today</button><span class="sp"></span>${segBtns('calFilter', cal.filter, [['all', 'All'], ['cases', 'Cases'], ['travel', 'Travel'], ['other', 'Non-client']])}</header>
+    <div class="cal">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => html`<div class="dow">${d}</div>`)}${cells.map(k => {
+      const its = days[k] || [];
+      return html`<button class="day ${k.slice(0, 7) !== cal.month ? 'out' : ''} ${k === t ? 'today' : ''} ${k === cal.sel ? 'sel' : ''}" data-act="calSel" data-v="${k}" aria-label="${fmtDow(k)}${its.length ? ', ' + plural(its.length, 'item') : ''}"><span class="n">${Number(k.slice(8))}</span>${its.slice(0, 3).map(x => html`<span class="lbl" style="--c:${x.color}">${x.title}</span>`)}${its.length > 3 ? html`<span class="more">+${its.length - 3} more</span>` : ''}<span class="dots">${its.slice(0, 4).map(x => html`<i style="--c:${x.color}"></i>`)}</span></button>`;
+    })}</div>
+  </section>
+  <div class="grid two">
+    <section class="panel"><header><h2>${fmtLong(cal.sel)}</h2></header>${selItems.length ? html`<ul class="alist">${selItems.map(calLi)}</ul>` : html`<p class="empty">Nothing on this day.</p>`}</section>
+    <section class="panel"><header><h2>Next 30 days</h2></header>${agenda(calItems(t, addDays(t, 30), cal.filter)) || html`<p class="empty">Nothing coming up.</p>`}</section>
+  </div>`;
+}
+
+/* ---------- Backup & settings ---------- */
+function viewData() {
+  return html`${banners(true)}
+  <header class="phead"><div><h1>Backup &amp; settings</h1><p class="sub">${modeText()}</p></div></header>
+  <div class="grid">
+    <section class="panel"><header><h2>Names</h2><button class="btn sm" data-act="edit" data-form="names">${ICON('edit')}Edit</button></header>
+      <p style="margin:0">You: <b>${meName()}</b><br>Shared with: <b>${ptName()}</b></p></section>
+    <section class="panel"><header><h2>Back up or move your board</h2></header>
+      <p class="hint">${S.settings.lastBackup ? 'Last backup ' + ago(S.settings.lastBackup) + '.' : 'No backup yet.'} A backup is one file with everything on this board — keep it somewhere your firm allows.</p>
+      <div class="row wrap"><button class="btn primary" data-act="exportData">${ICON('down')}Save a backup</button><button class="btn" data-act="copyData">${ICON('copy')}Copy as text</button></div>
+      <h3 class="sh" style="margin-top:18px">Restore</h3><p class="hint">Replaces everything here with the backup.</p>
+      <div class="row wrap"><label class="btn">${ICON('up')}Choose a backup file<input class="vh" type="file" accept="application/json,.json,text/plain" data-chg="importFile"></label><button class="btn" data-act="importPaste">${ICON('paste')}Paste backup text</button></div>
+    </section>
+    <section class="panel"><header><h2>Sample cases</h2></header>
+      <p class="hint">Three made-up cases that show how the pieces fit together. Removing them leaves your own data alone.</p>
+      ${hasSample() ? html`<button class="btn" data-act="removeSample">Remove sample cases</button>` : html`<button class="btn" data-act="loadSample">Load sample cases</button>`}</section>
+    ${inClaude ? html`<section class="panel"><header><h2>Using this in Claude</h2></header><ol class="steps-list">
+        <li>${store.mode === 'db' ? 'This board saves to the artifact itself.' : 'Shared saving is off for this copy. Ask Claude to declare the db capability on it.'} Share it from Claude’s Share button; people need Contributor access or above to edit.</li>
+        <li>“Ask Claude” and “Draft with Claude” run on each viewer’s own Claude account and see only this board.</li>
+        <li>Links to SharePoint, Opus 2 and other systems open in your browser; this board doesn’t store those documents.</li></ol></section>`
+    : html`<section class="panel"><header><h2>Install on your iPad</h2></header><ol class="steps-list">
+        <li>Open this page in Safari.</li><li>Tap Share, then <b>Add to Home Screen</b>.</li><li>Open Case Board from the Home Screen. It runs full screen and works offline.</li></ol>
+        <p class="hint" style="margin-top:10px">The Home Screen app keeps its own data, separate from Safari’s. Everything stays on the device — use backups to move it.</p></section>`}
+    <section class="panel"><header><h2>Start over</h2></header><p class="hint">Deletes every case, dispute and list${store.mode === 'db' ? ' — for everyone this board is shared with' : ' on this device'}.</p><button class="btn danger" data-act="eraseAll">Erase everything</button></section>
+  </div>`;
+}
+
+/* =====================================================================
+   Forms (one dialog, many specs)
+   ===================================================================== */
+let cur = null;   // what the dialog is showing: { name, args, spec, opts } or { custom }
+const caseOpts = (blankLabel = 'General') => [['', blankLabel], ...activeCases().map(c => [c.id, c.short || c.name])];
+const people = c => [...new Set([meName(), ptName(), ...(c?.team || []).map(t => t.name)].filter(Boolean))];
+const WHO2 = () => [['me', meName()], ['partner', ptName()]];
+const WHO3 = () => [...WHO2(), ['both', 'Both']];
+
+function listForm(a, { noun, list, fields, defaults = {}, after, intro }) {
+  const arr = list();
+  if (!arr) return null;
+  const it = a.id ? arr.find(x => x.id === a.id) : null;
+  if (a.id && !it) return null;
+  return {
+    title: (it ? 'Edit ' : 'New ') + noun, intro, fields,
+    values: it ? { ...it } : { ...defaults },
+    onSave: v => {
+      if (it) Object.assign(it, v, { updatedAt: nowIso() });
+      else list().push({ id: uid(), createdAt: nowIso(), ...defaults, ...v });
+      after?.(it, v);
+    },
+    onDelete: it ? () => { const l = list(), i = l.indexOf(it); if (i >= 0) l.splice(i, 1); after?.(it); } : null,
+  };
+}
+const subForm = (a, sub, noun, fields, defaults = {}, intro) => caseById(a.cid) ? listForm(a, { noun, list: () => caseById(a.cid)?.[sub], fields, defaults, intro }) : null;
+
+const FORMS = {
+  names: () => ({ title: 'Names', fields: [{ k: 'me', label: 'Your name', req: 1 }, { k: 'partner', label: 'Who you share this board with', req: 1 }], values: S.settings, onSave: v => Object.assign(S.settings, v) }),
+  topic: a => listForm(a, { noun: 'topic', list: () => S.topics, defaults: { done: false, caseId: '' }, fields: [
+    { k: 'text', label: 'Topic', type: 'textarea', rows: 2, req: 1 }, { k: 'caseId', label: 'Case', type: 'select', options: caseOpts() },
+    { k: 'notes', label: 'Notes', type: 'textarea', rows: 3 }, { k: 'done', label: 'Discussed', type: 'check' }] }),
+  travel: a => listForm(a, { noun: 'travel', list: () => S.travel, defaults: { who: a.who || 'me', start: today() }, fields: [
+    { k: 'who', label: 'Who', type: 'seg', options: WHO3() }, { k: 'title', label: 'Where or what', req: 1, ph: 'e.g. Chicago — deposition prep' },
+    { k: 'start', label: 'From', type: 'date', req: 1 }, { k: 'end', label: 'To', type: 'date' }, { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }] }),
+  solo: a => listForm(a, { noun: 'side matter', list: () => S.solo, defaults: { who: a.who || 'me', load: 'moderate' },
+    intro: 'Work one of you is doing without the other, so you can both see who has room.', fields: [
+    { k: 'who', label: 'Whose', type: 'seg', options: WHO2() }, { k: 'name', label: 'Matter', req: 1 },
+    { k: 'load', label: 'How heavy', type: 'seg', options: LOADS }, { k: 'until', label: 'Busy through', type: 'date', hint: 'Optional — when it should ease off' },
+    { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }] }),
+  nonclient: a => listForm(a, { noun: 'non-client work', list: () => S.nonclient, defaults: { category: NC_CATS[0], who: 'me', done: false }, fields: [
+    { k: 'title', label: 'What', req: 1 }, { k: 'category', label: 'Kind', type: 'select', options: NC_CATS.map(x => [x, x]) },
+    { k: 'who', label: 'Who', type: 'seg', options: WHO3() }, { k: 'due', label: 'Due', type: 'date' },
+    { k: 'notes', label: 'Notes', type: 'textarea', rows: 3 }, { k: 'done', label: 'Done', type: 'check' }] }),
+  staffing: a => listForm(a, { noun: 'staffing issue', list: () => S.staffing, defaults: { status: 'open', caseId: a.cid || '' }, fields: [
+    { k: 'text', label: 'Issue', type: 'textarea', rows: 2, req: 1 }, { k: 'caseId', label: 'Case', type: 'select', options: caseOpts('Any case') },
+    { k: 'status', label: 'Status', type: 'seg', options: [['open', 'Open'], ['resolved', 'Resolved']] }, { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }] }),
+  case: a => caseForm(a),
+  event: a => eventForm(a),
+  issue: a => subForm(a, 'issues', 'live issue', [{ k: 'text', label: 'Issue', type: 'textarea', rows: 2, req: 1 }, { k: 'flag', label: 'Hot — needs attention now', type: 'check' },
+    { k: 'notes', label: 'Notes', type: 'textarea', rows: 3 }, { k: 'done', label: 'Resolved', type: 'check' }], { done: false, flag: false }),
+  assignment: a => subForm(a, 'assignments', 'assignment', [{ k: 'text', label: 'Assignment', type: 'textarea', rows: 2, req: 1 }, { k: 'who', label: 'Who', list: people(caseById(a.cid)) },
+    { k: 'due', label: 'Due', type: 'date' }, { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }, { k: 'done', label: 'Done', type: 'check' }], { done: false }),
+  putoff: a => subForm(a, 'putoff', 'parked item', [{ k: 'text', label: 'What we’ve put off', type: 'textarea', rows: 2, req: 1 }, { k: 'until', label: 'Revisit on', type: 'date' },
+    { k: 'notes', label: 'Why / notes', type: 'textarea', rows: 2 }]),
+  player: a => subForm(a, 'players', 'key player', [{ k: 'name', label: 'Name', req: 1 }, { k: 'side', label: 'Side', type: 'seg', options: SIDES },
+    { k: 'role', label: 'Role', ph: 'e.g. Ran the warehouse; deposition noticed' }, { k: 'org', label: 'Organization' },
+    { k: 'notes', label: 'Notes', type: 'textarea', rows: 3 }, { k: 'link', label: 'Link (Opus 2, SharePoint…)', type: 'url' }], { side: a.side || 'ours' }),
+  hotdoc: a => subForm(a, 'hotdocs', 'hot doc', [{ k: 'title', label: 'Document', req: 1 }, { k: 'date', label: 'Date', type: 'date' }, { k: 'ref', label: 'Bates or doc ID' },
+    { k: 'why', label: 'Why it matters', type: 'textarea', rows: 3 }, { k: 'tags', label: 'Tags', ph: 'comma-separated, e.g. liability, depo' },
+    { k: 'link', label: 'Link to the document', type: 'url' }]),
+  team: a => subForm(a, 'team', 'team member', [{ k: 'name', label: 'Name', req: 1 }, { k: 'role', label: 'Role', ph: 'e.g. Junior associate' },
+    { k: 'doing', label: 'What they’re doing on the case', type: 'textarea', rows: 3 }]),
+  claim: a => subForm(a, 'claims', 'claim', [{ k: 'side', label: 'Whose', type: 'seg', options: [['ours', 'Ours'], ['theirs', 'Theirs']] },
+    { k: 'kind', label: 'Kind', type: 'seg', options: [['claim', 'Claim'], ['counter', 'Counterclaim']] }, { k: 'name', label: 'Claim', req: 1, ph: 'e.g. Breach of contract' },
+    { k: 'status', label: 'Status', type: 'select', options: CLAIM_STATUS.map(x => [x, x]) }, { k: 'notes', label: 'Notes', type: 'textarea', rows: 3 }],
+    { side: a.side || 'ours', kind: 'claim', status: 'Live' }),
+  theory: a => {
+    const c = caseById(a.cid); if (!c) return null;
+    return { title: 'Theory of the case', fields: [{ k: 'weWin', label: 'We win because…', type: 'textarea', rows: 3 }, { k: 'theyLose', label: 'They lose because…', type: 'textarea', rows: 3 },
+      { k: 'themes', label: 'Themes', type: 'lines', rows: 4, hint: 'One per line' }], values: c.theory, onSave: v => { c.theory = { ...c.theory, ...v }; } };
+  },
+  dispute: a => disputeForm(a),
+  exchange: a => exchangeForm(a),
+  related: a => {
+    const d = S.disputes.find(x => x.id === a.id); if (!d) return null;
+    const others = S.disputes.filter(x => x.caseId === d.caseId && x.id !== d.id);
+    return { title: 'Related disputes', intro: `Disputes in this case that bear on “${d.title}”.`, fields: [{ k: 'relatedIds', label: 'Related', type: 'checks', options: others.map(o => [o.id, o.title]) }],
+      values: { relatedIds: d.relatedIds || [] },
+      onSave: v => { d.relatedIds = v.relatedIds; for (const o of others) { const has = (o.relatedIds || []).includes(d.id), want = v.relatedIds.includes(o.id); if (want && !has) o.relatedIds = [...(o.relatedIds || []), d.id]; if (!want && has) o.relatedIds = o.relatedIds.filter(x => x !== d.id); } } };
+  },
+  combine: a => {
+    const d = S.disputes.find(x => x.id === a.id); if (!d) return null;
+    const others = S.disputes.filter(x => x.caseId === d.caseId && x.id !== d.id);
+    return { title: 'Combine disputes', saveLabel: 'Combine', intro: `Moves every move from the dispute you pick onto “${d.title}” and removes the other page. Use it when two fights turn out to be one.`,
+      fields: [{ k: 'other', label: 'Combine with', type: 'select', options: others.map(o => [o.id, o.title]) }], values: { other: others[0]?.id },
+      onSave: v => combineDisputes(d, S.disputes.find(x => x.id === v.other)) };
+  },
+  resolution: a => {
+    const d = S.disputes.find(x => x.id === a.id); if (!d) return null;
+    return { title: 'How was it resolved?', fields: [{ k: 'resolvedHow', label: 'How', type: 'textarea', rows: 3, req: 1, ph: 'e.g. Agreed two custodians and a date range; confirmed by letter' }, { k: 'resolvedOn', label: 'When', type: 'date' }],
+      values: { resolvedHow: d.resolvedHow, resolvedOn: d.resolvedOn || today() },
+      onSave: v => { if (d.stage !== 'Resolved') d.prevStage = d.stage; Object.assign(d, v, { stage: 'Resolved', updatedAt: nowIso() }); } };
+  },
+};
+const MILESTONES = {
+  case: [['Complaint filed', 'Pleadings', 'filing'], ['Answer or response to complaint due', 'Pleadings', 'deadline'], ['Motion to dismiss — opposition due', 'Pleadings', 'deadline'],
+    ['Motion to dismiss — reply due', 'Pleadings', 'deadline'], ['Rule 26(f) conference', 'Discovery', 'hearing'], ['Initial disclosures due', 'Discovery', 'deadline'],
+    ['Deadline to amend pleadings or join parties', 'Discovery', 'deadline'], ['Substantial completion of document production', 'Discovery', 'deadline'], ['Fact discovery closes', 'Discovery', 'deadline'],
+    ['Opening expert reports due', 'Discovery', 'deadline'], ['Rebuttal expert reports due', 'Discovery', 'deadline'], ['Expert discovery closes', 'Discovery', 'deadline'],
+    ['Summary judgment motions due', 'Dispositive motions', 'deadline'], ['Summary judgment oppositions due', 'Dispositive motions', 'deadline'], ['Summary judgment replies due', 'Dispositive motions', 'deadline'],
+    ['Pretrial order, exhibit and witness lists due', 'Trial', 'deadline'], ['Motions in limine due', 'Trial', 'deadline'], ['Final pretrial conference', 'Trial', 'hearing'], ['Trial begins', 'Trial', 'hearing']],
+  matter: [['Demand or notice letter sent', 'Pre-suit', 'letter'], ['Response due', 'Pre-suit', 'deadline'], ['Meet-and-confer or settlement call', 'Pre-suit', 'hearing'],
+    ['Tolling agreement expires', 'Pre-suit', 'deadline'], ['Limitations period runs', 'Pre-suit', 'deadline']],
+};
+function caseForm(a) {
+  const it = a.id ? caseById(a.id) : null;
+  if (a.id && !it) return null;
+  const fields = [
+    { k: 'name', label: 'Name', req: 1, ph: 'e.g. Calloway Foods v. Pinecrest Logistics' },
+    { k: 'short', label: 'Short name', ph: 'For chips and the sidebar, e.g. Calloway' },
+    { k: 'type', label: 'Kind', type: 'seg', options: [['case', 'Case — full tracker'], ['matter', 'Matter — not in court yet']] },
+    { k: 'phase', label: 'Where it is now', type: 'select', options: PHASES.map(p => [p, p]) },
+    { k: 'client', label: 'Client' }, { k: 'adverse', label: 'Other side' }, { k: 'oc', label: 'Opposing counsel' },
+    { k: 'court', label: 'Court' }, { k: 'caseNo', label: 'Case number' }, { k: 'judge', label: 'Judge' },
+    { k: 'sharepoint', label: 'SharePoint folder', type: 'url' }, { k: 'opus2', label: 'Opus 2 workspace', type: 'url' },
+    { k: 'color', label: 'Color', type: 'color' },
+  ];
+  if (it) fields.push({ k: 'status', label: 'Status', type: 'seg', options: [['active', 'Active'], ['closed', 'Closed']] }, { k: 'sections', label: 'Sections to show', type: 'checks', options: SECTIONS });
+  else fields.push({ k: 'milestones', label: 'Add the standard milestones for this kind, dates TBD', type: 'check' });
+  return {
+    title: it ? 'Edit details' : 'New case or matter', fields,
+    values: it ? { ...it } : { type: 'case', phase: 'Pleadings', color: COLORS[S.cases.length % COLORS.length], milestones: true },
+    onSave: v => {
+      if (it) { Object.assign(it, v, { updatedAt: nowIso() }); return; }
+      const { milestones, ...rest } = v;
+      const c = fixCase({ id: uid(), createdAt: nowIso(), ...rest, status: 'active', sections: rest.type === 'matter' ? [...MATTER_SECTIONS] : SECTIONS.map(s => s[0]) });
+      if (milestones) c.timeline = MILESTONES[c.type === 'matter' ? 'matter' : 'case'].map(([title, phase, kind]) => newEvent({ title, phase, kind }));
+      S.cases.push(c);
+      setTimeout(() => { location.hash = 'case-' + c.id; });
+    },
+    onDelete: it ? () => deleteCase(it) : null,
+    deleteMsg: it ? `Delete “${it.name}”, with its timeline and disputes? This can’t be undone.` : '',
+  };
+}
+function deleteCase(c) {
+  const ds = disputesOf(c.id).map(d => d.id);
+  S.cases = S.cases.filter(x => x !== c);
+  S.disputes = S.disputes.filter(d => d.caseId !== c.id);
+  S.exchanges = S.exchanges.filter(x => !ds.includes(x.disputeId));
+  for (const x of [...S.topics, ...S.staffing]) if (x.caseId === c.id) x.caseId = '';
+  setTimeout(() => { location.hash = 'cases'; });
+}
+function eventForm(a) {
+  const c = caseById(a.cid); if (!c) return null;
+  const spec = listForm(a, { noun: 'date', list: () => caseById(a.cid)?.timeline, defaults: { phase: c.phase, kind: 'deadline', flag: false, done: false, history: [], owner: '', source: '', link: '', notes: '' }, fields: [
+    { k: 'title', label: 'What', req: 1, ph: 'e.g. Opposition to motion to dismiss due' },
+    { k: 'date', label: 'Date', type: 'date', hint: 'Leave blank if it isn’t scheduled yet. Changes are logged.' },
+    { k: 'kind', label: 'Kind', type: 'select', options: KINDS }, { k: 'phase', label: 'Phase', type: 'select', options: PHASES.map(p => [p, p]) },
+    { k: 'owner', label: 'Who’s on it', list: people(c) }, { k: 'flag', label: 'Flag as a key date (highlighted)', type: 'check' },
+    { k: 'source', label: 'Source', ph: 'e.g. Scheduling Order ¶4' }, { k: 'link', label: 'Link to the order or docket entry', type: 'url' },
+    { k: 'notes', label: 'Notes', type: 'textarea', rows: 2 }, { k: 'done', label: 'Done or happened', type: 'check' }] });
+  const it = a.id ? c.timeline.find(x => x.id === a.id) : null;
+  if (spec && it) {
+    const save = spec.onSave;
+    spec.onSave = v => { if ((v.date || '') !== (it.date || '') && it.date) it.history = [...(it.history || []), { at: nowIso(), from: it.date || '', to: v.date || '' }]; save(v); };
+    if (it.history?.length) spec.outro = html`<div class="hist"><h3 class="fh">Date changes</h3><ul>${[...it.history].reverse().map(h => html`<li>${fmtSmart(h.from)} → ${fmtSmart(h.to)} <span class="meta">· changed ${ago(h.at)}</span></li>`)}</ul></div>`;
+  }
+  return spec;
+}
+function disputeForm(a) {
+  const it = a.id ? S.disputes.find(d => d.id === a.id) : null;
+  if (a.id && !it) return null;
+  const cid = it ? it.caseId : a.cid;
+  return {
+    title: it ? 'Edit dispute' : 'New dispute',
+    intro: it ? '' : 'Give it a name now; fill in the plain-English summary as it develops.',
+    fields: [
+      { k: 'title', label: 'Dispute', req: 1, ph: 'e.g. ESI custodians' },
+      { k: 'stage', label: 'Where it stands', type: 'select', options: STAGES.map(s => [s, s]) },
+      { k: 'h1', type: 'h', label: 'In plain English' },
+      { k: 'fightingOver', label: 'We’re fighting with O.C. over…', type: 'textarea', rows: 2, ph: 'how many custodians they have to search' },
+      { k: 'weThink', label: 'We think…', type: 'textarea', rows: 2 },
+      { k: 'theyThink', label: 'They think…', type: 'textarea', rows: 2 },
+      { k: 'pushedBy', label: 'Who’s pushing this fight', type: 'seg', options: [['they', 'They are'], ['we', 'We are']] },
+      { k: 'why', label: '…because (the strategic reason)', type: 'textarea', rows: 2 },
+      { k: 'nextStep', label: 'Next step', ph: 'e.g. Answer their letter of Dec 12' },
+      { k: 'h2', type: 'h', label: 'Resolution' },
+      { k: 'resolvedHow', label: 'If resolved — how?', type: 'textarea', rows: 2 }, { k: 'resolvedOn', label: 'Resolved on', type: 'date' },
+    ],
+    values: it ? { ...it } : { stage: 'Brewing', pushedBy: 'they' },
+    onSave: v => {
+      if (v.stage === 'Resolved' && !v.resolvedOn) v.resolvedOn = today();
+      if (it) { if (v.stage === 'Resolved' && it.stage !== 'Resolved') v.prevStage = it.stage; Object.assign(it, v, { updatedAt: nowIso() }); return; }
+      const d = { id: uid(), caseId: cid, relatedIds: [], combined: [], createdAt: nowIso(), ...v };
+      S.disputes.push(d);
+      setTimeout(() => { location.hash = 'dispute-' + d.id; });
+    },
+    onDelete: it ? () => deleteDispute(it) : null,
+    deleteMsg: 'Delete this dispute and its whole history?',
+  };
+}
+function deleteDispute(d) {
+  S.disputes = S.disputes.filter(x => x !== d);
+  S.exchanges = S.exchanges.filter(x => x.disputeId !== d.id);
+  for (const o of S.disputes) if (o.relatedIds?.includes(d.id)) o.relatedIds = o.relatedIds.filter(x => x !== d.id);
+  setTimeout(() => { location.hash = d.caseId ? 'case-' + d.caseId : 'cases'; });
+}
+function combineDisputes(d, o) {
+  if (!d || !o || d === o) return false;
+  for (const x of S.exchanges) if (x.disputeId === o.id) x.disputeId = d.id;
+  d.relatedIds = [...new Set([...(d.relatedIds || []), ...(o.relatedIds || [])])].filter(id => id !== d.id && id !== o.id);
+  for (const x of S.disputes) if (x !== d && x.relatedIds?.includes(o.id)) x.relatedIds = [...new Set(x.relatedIds.map(id => id === o.id ? d.id : id))].filter(id => id !== x.id);
+  for (const k of ['fightingOver', 'weThink', 'theyThink', 'why']) if (!d[k] && o[k]) d[k] = o[k];
+  d.combined = [...(d.combined || []), { title: o.title, on: today() }, ...(o.combined || [])];
+  S.disputes = S.disputes.filter(x => x !== o);
+  toast(`Combined “${o.title}” into this dispute`);
+}
+function exchangeForm(a) {
+  const did = a.did || S.exchanges.find(x => x.id === a.id)?.disputeId;
+  const d = S.disputes.find(x => x.id === did); if (!d) return null;
+  const xs = exchangesOf(d.id), it = a.id ? xs.find(x => x.id === a.id) : null;
+  const idx = it ? xs.indexOf(it) : xs.length, last = it ? xs[idx - 1] : xs.at(-1);
+  const fields = [
+    { k: 'party', label: 'Who', type: 'seg', options: [['we', 'We'], ['they', 'They (O.C.)']] },
+    { k: 'medium', label: 'How', type: 'select', options: MEDIA.map(m => [m, m]) },
+    { k: 'date', label: 'Date', type: 'date' },
+    { k: 'position', label: idx === 0 ? 'Opening position' : 'Position taken', type: 'textarea', rows: 3, ph: 'What was said, in a sentence or two of plain English' },
+    { k: 'support', label: 'Support', type: 'lines', rows: 3, hint: 'One point per line: the facts, documents or authority relied on' },
+  ];
+  if (idx > 0) fields.push(
+    { k: 'addressed', label: 'Did it deal with the other side’s points?', type: 'select', options: [['', '—'], ['yes', 'Yes, addressed them'], ['partly', 'Partly'], ['no', 'No, ignored them']] },
+    { k: 'addressedNote', label: 'How', type: 'textarea', rows: 2, ph: 'e.g. by saying the supervisors’ emails are duplicative' });
+  fields.push({ k: 'hs', type: 'h', label: 'Source' }, { k: 'sourceTitle', label: 'Label', ph: 'e.g. Letter from O.C. (J. Smith)' },
+    { k: 'sourceLink', label: 'Link (SharePoint, iManage, Opus 2…)', type: 'url' },
+    { k: 'sourceText', label: 'Pasted text', type: 'textarea', rows: 5, ph: 'Paste the email or letter so the position is sourced' });
+  const spec = listForm(a, { noun: idx === 0 ? 'opening move' : ordinal(idx) + ' response', list: () => S.exchanges, fields,
+    defaults: { disputeId: d.id, party: last ? (last.party === 'we' ? 'they' : 'we') : 'they', medium: 'Email', date: today(), support: [], addressed: '', addressedNote: '', sourceTitle: '', sourceLink: '', sourceText: '' },
+    after: () => { d.updatedAt = nowIso(); } });
+  if (spec && last) spec.intro = html`<span class="meta">Responding to: ${last.party === 'we' ? 'us' : 'them'}, ${(last.medium || '').toLowerCase()}${last.date ? ' of ' + fmtSmart(last.date) : ''}${last.position ? ' — “' + last.position.slice(0, 160) + (last.position.length > 160 ? '…' : '') + '”' : ''}</span>`;
+  return spec;
+}
+
+/* ---------- dialog plumbing ---------- */
+function fieldHtml(f, v) {
+  const id = 'f-' + f.k;
+  const hint = f.hint ? html`<p class="fhint">${f.hint}</p>` : '';
+  const label = html`<label for="${id}">${f.label}</label>`;
+  switch (f.type) {
+    case 'h': return html`<h3 class="fh">${f.label}</h3>`;
+    case 'textarea': return html`<div class="field">${label}<textarea id="${id}" name="${f.k}" rows="${f.rows || 4}" placeholder="${f.ph || ''}">${v ?? ''}</textarea>${hint}</div>`;
+    case 'lines': return html`<div class="field">${label}<textarea id="${id}" name="${f.k}" rows="${f.rows || 4}" placeholder="${f.ph || ''}">${(Array.isArray(v) ? v : []).join('\n')}</textarea>${hint}</div>`;
+    case 'select': return html`<div class="field">${label}<select id="${id}" name="${f.k}">${f.options.map(([o, l]) => html`<option value="${o}" ${String(o) === String(v ?? '') ? 'selected' : ''}>${l}</option>`)}</select>${hint}</div>`;
+    case 'seg': return html`<div class="field"><span class="lbl" id="${id}">${f.label}</span><div class="seg" role="radiogroup" aria-labelledby="${id}">${f.options.map(([o, l], i) => html`<label><input type="radio" name="${f.k}" value="${o}" ${String(o) === String(v ?? '') || (v == null && i === 0) ? 'checked' : ''}><span>${l}</span></label>`)}</div>${hint}</div>`;
+    case 'check': return html`<label class="checkrow"><input type="checkbox" class="check" name="${f.k}" ${v ? 'checked' : ''}><span>${f.label}</span></label>`;
+    case 'checks': return html`<div class="field"><span class="lbl">${f.label}</span><div class="checks">${f.options.length ? f.options.map(([o, l]) => html`<label><input type="checkbox" class="check" name="${f.k}" value="${o}" ${(v || []).includes(o) ? 'checked' : ''}><span>${l}</span></label>`) : html`<p class="meta">Nothing to choose from yet.</p>`}</div></div>`;
+    case 'color': return html`<div class="field"><span class="lbl">${f.label}</span><div class="swatches">${COLORS.map(c => html`<label><input type="radio" name="${f.k}" value="${c}" ${c === v ? 'checked' : ''} aria-label="Color ${c}"><span style="--c:${c}"></span></label>`)}</div></div>`;
+    case 'date': return html`<div class="field">${label}<input id="${id}" type="date" name="${f.k}" value="${isYmd(v) ? v : ''}">${hint}</div>`;
+    case 'url': return html`<div class="field">${label}<input id="${id}" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" name="${f.k}" value="${v ?? ''}" placeholder="https://…">${hint}</div>`;
+    default: return html`<div class="field">${label}<input id="${id}" type="text" name="${f.k}" value="${v ?? ''}" placeholder="${f.ph || ''}" ${f.list ? html`list="dl-${f.k}"` : ''} autocomplete="off">${f.list ? html`<datalist id="dl-${f.k}">${f.list.map(p => html`<option value="${p}"></option>`)}</datalist>` : ''}${hint}</div>`;
+  }
+}
+function readForm(form, fields) {
+  const v = {};
+  for (const f of fields) {
+    const el = form.elements[f.k];
+    if (f.type === 'h') continue;
+    if (f.type === 'check') v[f.k] = !!el?.checked;
+    else if (f.type === 'checks') v[f.k] = $$(`input[name="${f.k}"]:checked`, form).map(i => i.value);
+    else if (f.type === 'seg' || f.type === 'color') v[f.k] = form.querySelector(`input[name="${f.k}"]:checked`)?.value ?? '';
+    else if (f.type === 'lines') v[f.k] = (el?.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+    else if (f.type === 'url') v[f.k] = normUrl(el?.value);
+    else v[f.k] = (el?.value || '').trim();
+  }
+  return v;
+}
+function openForm(name, args = {}, override, opts = {}) {
+  const spec = FORMS[name]?.(args);
+  if (!spec) { toast('That item isn’t here any more.'); return; }
+  cur = { name, args, spec, opts };
+  const vals = { ...spec.values, ...(override || {}) };
+  dlg.className = '';
+  dlg.innerHTML = html`<form class="sheet" novalidate>
+    <header><h2>${spec.title}</h2><button type="button" class="icon-btn" data-close aria-label="Close">${ICON('x')}</button></header>
+    <div class="body">${opts.note ? html`<p class="note">${opts.note}</p>` : ''}${spec.intro ? html`<p class="intro">${spec.intro}</p>` : ''}${spec.fields.map(f => fieldHtml(f, vals[f.k]))}${spec.outro || ''}</div>
+    <footer>${spec.onDelete ? html`<button type="button" class="btn danger" data-del>Delete</button>` : ''}<span class="sp"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">${spec.saveLabel || 'Save'}</button></footer>
+  </form>`.s;
+  if (!dlg.open) dlg.showModal();
+  $('.body', dlg).scrollTop = 0;
+  const first = $('.body input[type=text], .body textarea', dlg);
+  if (!args.id && first && !first.value && !matchMedia('(pointer:coarse)').matches) first.focus();
+  else $('.sheet>header .icon-btn', dlg).focus();
+}
+function closeDlg() {
+  if (cur?.custom === 'ask' && ask.ctl) ask.ctl.abort();
+  cur = null;
+  if (dlg.open) dlg.close();
+}
+dlg.addEventListener('submit', e => {
+  e.preventDefault();
+  if (!cur?.spec) return;
+  const form = e.target, v = readForm(form, cur.spec.fields);
+  const missing = cur.spec.fields.find(f => f.req && !String(v[f.k] ?? '').trim());
+  if (missing) { toast(`Add “${missing.label}” first`); form.elements[missing.k]?.focus?.(); return; }
+  if (cur.spec.onSave(v) === false) return;
+  if (cur.opts?.clearDraft) delete drafts[cur.opts.clearDraft];
+  closeDlg(); commit();
+});
+dlg.addEventListener('click', async e => {
+  if (e.target.closest('[data-close]')) { closeDlg(); return; }
+  if (e.target.closest('[data-del]') && cur?.spec?.onDelete) {
+    const spec = cur.spec; closeDlg();
+    if (await confirmDlg(spec.deleteMsg || 'Delete this?', 'Delete')) { spec.onDelete(); commit(); }
+  }
+});
+dlg.addEventListener('close', () => { if (cur?.custom === 'ask' && ask.ctl) ask.ctl.abort(); cur = null; });
+dlg.addEventListener('input', e => { const t = e.target; if (cur?.custom === 'sched' && t.dataset.i != null) schedEdit(t); });
+dlg.addEventListener('change', e => { const t = e.target; if (cur?.custom === 'sched' && t.dataset.i != null) { schedEdit(t); if (t.type === 'checkbox') renderSched(); } if (t.id === 'sched-img') schedImages(t.files); });
+
+/* =====================================================================
+   Paste a schedule → dates (regex, or Claude reading text/screenshots)
+   ===================================================================== */
+let sched = { cid: '', rows: [], busy: false, note: '', text: '', images: [] };
+function openSched(cid) { sched = { cid, rows: [], busy: false, note: '', text: '', images: [] }; renderSched(); if (!dlg.open) dlg.showModal(); }
+function renderSched() {
+  const c = caseById(sched.cid); if (!c) return;
+  cur = { custom: 'sched' };
+  dlg.className = 'wide';
+  const n = sched.rows.filter(r => r.on).length;
+  dlg.innerHTML = html`<div class="sheet">
+    <header><h2>Add dates from a schedule</h2><button type="button" class="icon-btn" data-close aria-label="Close">${ICON('x')}</button></header>
+    <div class="body">${!sched.rows.length ? html`
+      <p class="intro">Paste a scheduling order, docket entries or an email with dates. One date per line works best${AI ? ' — or let Claude read it' : ''}.</p>
+      <textarea class="big" id="sched-text" rows="9" placeholder="Jan 15, 2027 — Substantial completion of document production&#10;3/1/2027 Close of fact discovery&#10;2027-04-02: Opening expert reports">${sched.text}</textarea>
+      ${AI && aiImages ? html`<label class="drop" id="sched-drop">${ICON('up')}<span>${sched.images.length ? plural(sched.images.length, 'screenshot') + ' ready for Claude' : 'Or add docket screenshots for Claude to read'}</span><input class="vh" type="file" id="sched-img" accept="${aiImageTypes}" multiple></label>` : ''}
+      ${sched.note ? html`<p class="note">${sched.note}</p>` : ''}`
+    : html`<p class="intro">Found ${plural(sched.rows.length, 'date')}. Untick any you don’t want and fix anything that’s off.</p>
+      <div class="srows">${sched.rows.map((r, i) => html`<div class="srow"><label class="ckw"><input type="checkbox" class="check" data-i="${i}" name="on" ${r.on ? 'checked' : ''} aria-label="Include"></label>
+        <input type="date" data-i="${i}" name="date" value="${r.date}" aria-label="Date"><input type="text" data-i="${i}" name="title" value="${r.title}" aria-label="What">
+        <select data-i="${i}" name="phase" aria-label="Phase">${PHASES.map(p => html`<option ${p === r.phase ? 'selected' : ''}>${p}</option>`)}</select>
+        ${r.matchId ? html`<span class="srow-note">Moves “${r.matchTitle}” from ${fmtSmart(r.matchFrom)}</span>` : r.same ? html`<span class="srow-note">Already on the timeline</span>` : ''}</div>`)}</div>`}
+    </div>
+    <footer>${sched.rows.length
+      ? html`<button class="btn" data-act="schedBack">Back</button><span class="sp"></span><button class="btn primary" data-act="schedAdd" ${n ? '' : 'disabled'}>Add ${plural(n, 'date')} to ${c.short || c.name}</button>`
+      : html`<span class="sp"></span>${AI ? html`<button class="btn" data-act="schedAI" ${sched.busy ? 'disabled' : ''}>${ICON('spark')}${sched.busy ? 'Claude is reading…' : 'Read with Claude'}</button>` : ''}<button class="btn primary" data-act="schedParse" ${sched.busy ? 'disabled' : ''}>Find dates</button>`}</footer>
+  </div>`.s;
+  const drop = $('#sched-drop');
+  if (drop) {
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('on'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); schedImages(e.dataTransfer?.files); });
+  }
+}
+function schedEdit(t) { const r = sched.rows[+t.dataset.i]; if (!r) return; r[t.name] = t.type === 'checkbox' ? t.checked : t.value; }
+function schedImages(files) {
+  const ok = [...(files || [])].filter(f => aiImageTypes.split(',').includes(f.type)).slice(0, 5);
+  if (!ok.length) { toast('Use PNG or JPEG screenshots'); return; }
+  sched.text = $('#sched-text')?.value || sched.text; sched.images = ok; renderSched();
+}
+function cleanRows(list, c) {
+  return (Array.isArray(list) ? list : []).filter(r => r && isYmd(r.date)).map(r => ({
+    on: true, date: r.date, title: String(r.title || 'Untitled date').slice(0, 200),
+    phase: PHASES.includes(r.phase) ? r.phase : guessPhase(String(r.title || ''), c.phase),
+    kind: KINDS.some(k => k[0] === r.kind) ? r.kind : guessKind(String(r.title || '')),
+  }));
+}
+
+/* =====================================================================
+   Ask Claude about a case
+   ===================================================================== */
+const ask = { cid: '', turns: [], busy: false, ctl: null };
+function openAsk(cid) { if (ask.cid !== cid) { ask.cid = cid; ask.turns = []; } renderAsk(); if (!dlg.open) dlg.showModal(); setTimeout(() => $('#ask-q')?.focus(), 60); }
+function renderAsk() {
+  const c = caseById(ask.cid); if (!c) return;
+  cur = { custom: 'ask' };
+  dlg.className = 'wide';
+  dlg.innerHTML = html`<div class="sheet ask">
+    <header><h2>Ask Claude about ${c.short || c.name}</h2><button type="button" class="icon-btn" data-close aria-label="Close">${ICON('x')}</button></header>
+    <div class="body" id="ask-body">
+      ${!ask.turns.length ? html`<p class="intro">Claude reads this case’s tracker: timeline, issues, disputes with their pasted emails, claims, theory, players, hot docs and team. It doesn’t see SharePoint, Opus 2 or anything not on this board.</p>
+        <div class="sugg">${['What’s due in the next two weeks, and who owns it?', 'Summarize where each open dispute stands.', 'Where are we exposed, based on the disputes so far?', 'Draft a short status update for the client.'].map(s => html`<button class="chip" data-act="askSugg" data-v="${s}">${s}</button>`)}</div>` : ''}
+      ${ask.turns.map(t => t.role === 'user' ? html`<p class="q">${t.content}</p>` : html`<div class="a">${t.content}</div>`)}
+      ${ask.busy ? html`<div class="a live" id="ask-live" aria-live="polite">Thinking…</div>` : ''}
+    </div>
+    <form class="askform" data-quick="ask"><textarea id="ask-q" name="q" rows="2" placeholder="Ask about ${c.short || 'this case'}…" aria-label="Your question" ${ask.busy ? 'disabled' : ''}></textarea>
+      ${ask.busy ? html`<button type="button" class="btn" data-act="askStop">Stop</button>` : html`<button class="btn primary">Ask</button>`}</form>
+  </div>`.s;
+  const b = $('#ask-body'); if (b) b.scrollTop = b.scrollHeight;
+}
+async function askClaude(q) {
+  const c = caseById(ask.cid);
+  if (!c || !AI || ask.busy || !q.trim()) return;
+  ask.turns.push({ role: 'user', content: q.trim() });
+  ask.busy = true; ask.ctl = new AbortController(); renderAsk();
+  const rules = `You’re helping two lawyers who share a case tracker. Answer the question using only the tracker below. Today is ${fmtLong(today())}, ${today().slice(0, 4)}.
+- Lead with the answer. Be brief and plain-English.
+- Say what you relied on (e.g. “custodians dispute, their letter of Dec 12”).
+- If the tracker doesn’t answer it, say so. Don’t guess or invent facts, dates or authority.
+- “We” is our side (${people(c).join(', ')}); “they” or “O.C.” is opposing counsel.
+- Write plain text: short paragraphs or simple dash lists, no headings or tables.
+
+<tracker>
+${caseMarkdown(c, 150000)}
+</tracker>`;
+  try {
+    const turns = ask.turns.slice(-9); if (turns[0]?.role !== 'user') turns.shift();
+    const msgs = turns.map((t, i) => ({ role: t.role, content: i === 0 ? rules + '\n\nQuestion: ' + t.content : t.content }));
+    const { text, truncated } = await AI(msgs, {
+      cache: false, signal: ask.ctl.signal,
+      onText: ({ text }) => { const el = $('#ask-live'); if (el) el.textContent = text; },
+    });
+    ask.turns.push({ role: 'assistant', content: text + (truncated ? '\n\n[Cut short — ask for less at a time.]' : '') });
+  } catch (e) {
+    if (e?.text) ask.turns.push({ role: 'assistant', content: e.text + '\n\n[Interrupted]' });
+    else if (e?.code !== 'cancelled') ask.turns.push({ role: 'assistant', content: 'Couldn’t get an answer just now.' });
+    aiError(e);
+  } finally {
+    ask.busy = false; ask.ctl = null;
+    if (cur?.custom === 'ask') { renderAsk(); setTimeout(() => $('#ask-q')?.focus(), 30); }
+  }
+}
+
+/* ---------- the case as Markdown: for Claude, and for Copy ---------- */
+function caseMarkdown(c, max = 200000) {
+  const L = [], t = today();
+  const line = (k, v) => { if (v) L.push(`- ${k}: ${v}`); };
+  L.push(`# ${c.name}`, '');
+  line('Kind', c.type === 'matter' ? 'Matter (not in court)' : 'Case'); line('Phase', c.phase); line('Status', c.status);
+  line('Client', c.client); line('Other side', c.adverse); line('Opposing counsel', c.oc); line('Court', c.court); line('Case number', c.caseNo); line('Judge', c.judge);
+  line('SharePoint', safeUrl(c.sharepoint)); line('Opus 2', safeUrl(c.opus2)); line('Exported', t);
+  if (c.theory?.weWin || c.theory?.theyLose || c.theory?.themes?.length) {
+    L.push('', '## Theory of the case');
+    if (c.theory.weWin) L.push(`We win because ${trimDot(c.theory.weWin)}.`);
+    if (c.theory.theyLose) L.push(`They lose because ${trimDot(c.theory.theyLose)}.`);
+    if (c.theory.themes?.length) L.push('Themes:', ...c.theory.themes.map(x => `- ${x}`));
+  }
+  if (c.claims.length) {
+    L.push('', '## Claims');
+    for (const [s, label] of [['ours', 'Ours'], ['theirs', 'Theirs']]) for (const x of c.claims.filter(y => y.side === s))
+      L.push(`- ${label}${x.kind === 'counter' ? ' (counterclaim)' : ''}: ${x.name} — ${x.status || 'Live'}${x.notes ? '. ' + x.notes : ''}`);
+  }
+  L.push('', '## Timeline');
+  for (const e of [...c.timeline].sort(byDate)) {
+    const bits = [KINDL[e.kind], e.phase, e.owner && 'owner ' + e.owner, e.source && 'source ' + e.source, e.done && 'done', e.flag && 'flagged'].filter(Boolean).join('; ');
+    const moved = (e.history || []).map(h => `moved ${h.from || 'TBD'} → ${h.to || 'TBD'} on ${ymd(new Date(h.at))}`).join('; ');
+    L.push(`- ${e.date || 'TBD'} — ${e.title} (${bits})${moved ? ' [' + moved + ']' : ''}${e.notes ? ' Notes: ' + e.notes : ''}`);
+  }
+  const list = (title, arr, f) => { if (arr.length) L.push('', `## ${title}`, ...arr.map(f)); };
+  list('Live issues', c.issues.filter(x => !x.done), x => `- ${x.flag ? '[HOT] ' : ''}${x.text}${x.notes ? ' — ' + x.notes : ''}`);
+  list('Assignments', c.assignments.filter(x => !x.done), x => `- ${x.text}${x.who ? ' — ' + x.who : ''}${x.due ? ', due ' + x.due : ''}`);
+  list('Things we’ve put off', c.putoff, x => `- ${x.text}${x.until ? ' (revisit ' + x.until + ')' : ''}${x.notes ? ' — ' + x.notes : ''}`);
+  list('Topics to discuss', S.topics.filter(x => x.caseId === c.id && !x.done), x => `- ${x.text}`);
+  const ds = disputesOf(c.id);
+  if (ds.length) {
+    L.push('', '## Disputes');
+    for (const d of ds) {
+      const xs = exchangesOf(d.id);
+      L.push('', `### ${d.title} (${d.stage || 'Brewing'})`, summaryText(d));
+      if (d.nextStep) L.push(`Next step: ${d.nextStep}`);
+      if (d.stage === 'Resolved') L.push(`Resolved${d.resolvedOn ? ' on ' + d.resolvedOn : ''}: ${d.resolvedHow || 'not recorded'}`);
+      const rel = (d.relatedIds || []).map(id => S.disputes.find(x => x.id === id)?.title).filter(Boolean);
+      if (rel.length) L.push(`Related: ${rel.join('; ')}`);
+      xs.forEach((x, i) => {
+        L.push('', `#### ${i === 0 ? 'Dispute start' : ordinal(i) + ' response'} — ${x.party === 'we' ? 'We' : 'They'}, ${x.medium || ''}, ${x.date || 'undated'}`);
+        if (x.position) L.push(`Position: ${x.position}`);
+        if (x.support?.length) L.push('Support:', ...x.support.map(s => `- ${s}`));
+        if (i > 0 && x.addressed) L.push(`Addressed the other side’s points: ${x.addressed}${x.addressedNote ? ' — ' + x.addressedNote : ''}`);
+        L.push(`Source: ${x.sourceTitle || (x.sourceText ? 'pasted text' : 'none recorded')}${safeUrl(x.sourceLink) ? ' (' + safeUrl(x.sourceLink) + ')' : ''}`);
+        if (x.sourceText) L.push('Source text:', ...x.sourceText.slice(0, 6000).split('\n').map(s => '> ' + s));
+      });
+    }
+  }
+  list('Key players', c.players, p => `- ${p.name}${p.org ? ', ' + p.org : ''} (${SIDEL[p.side] || 'Our side'})${p.role ? ' — ' + p.role : ''}${p.notes ? '. ' + p.notes : ''}`);
+  list('Hot docs', [...c.hotdocs].sort(byDate), h => `- ${h.date || 'undated'} — ${h.title}${h.ref ? ' [' + h.ref + ']' : ''}${h.why ? ': ' + h.why : ''}${h.tags ? ' (tags: ' + h.tags + ')' : ''}`);
+  list('Team', c.team, m => `- ${m.name}${m.role ? ', ' + m.role : ''}${m.doing ? ' — ' + m.doing : ''}`);
+  list('Staffing needs', S.staffing.filter(x => x.caseId === c.id && x.status !== 'resolved'), x => `- ${x.text}`);
+  let s = L.join('\n');
+  if (s.length > max) s = s.slice(0, max) + '\n\n[Trimmed for length]';
+  return s;
+}
+
+/* =====================================================================
+   Backup & restore
+   ===================================================================== */
+const backupText = () => JSON.stringify({ app: 'case-board', version: 1, exportedAt: nowIso(), data: S }, null, 1);
+function parseBackup(text) {
+  let j;
+  try { j = JSON.parse(String(text || '').trim()); } catch { return null; }
+  const data = j && j.app === 'case-board' && j.data ? j.data : j;
+  if (!data || typeof data !== 'object' || !COLLS.some(c => Array.isArray(data[c]))) return null;
+  return normalize(data);
+}
+async function restore(data) {
+  const n = data.cases.length;
+  if (hasData() && !await confirmDlg(`Replace everything on this board with the backup (${plural(n, 'case')})?${store.mode === 'db' ? ' Everyone this board is shared with will see the change.' : ''}`, 'Replace')) return;
+  S = data;
+  S.settings.startedAt ||= nowIso();
+  commit();
+  toast('Backup restored');
+  location.hash = 'home';
+}
+FORMS.importPaste = () => ({
+  title: 'Paste a backup', saveLabel: 'Restore',
+  intro: 'Paste the text from “Copy as text” or from a backup file.',
+  fields: [{ k: 'text', label: 'Backup text', type: 'textarea', rows: 10, req: 1 }], values: {},
+  onSave: v => {
+    const data = parseBackup(v.text);
+    if (!data) { toast('That isn’t a Case Board backup'); return false; }
+    setTimeout(() => restore(data), 50);
+  },
+});
+
+/* =====================================================================
+   Sample data (fictional; dates move with today)
+   ===================================================================== */
+function sampleData() {
+  const d = n => addDays(today(), n);
+  const at = n => new Date(Date.now() - n * 864e5).toISOString();
+  const id = uid, mk = o => ({ id: id(), createdAt: nowIso(), sample: true, ...o });
+  const ev = (n, title, phase, kind, o = {}) => newEvent({ date: n == null ? '' : d(n), title, phase, kind, done: n != null && n < 0, ...o });
+  const out = Object.fromEntries(COLLS.map(c => [c, []]));
+
+  /* Case A: full tracker, deep in discovery */
+  const a = fixCase(mk({
+    type: 'case', name: 'Calloway Foods v. Pinecrest Logistics', short: 'Calloway', client: 'Calloway Foods', adverse: 'Pinecrest Logistics', oc: 'Hollis Reyna LLP',
+    court: 'S.D.N.Y.', caseNo: '1:26-cv-04417', judge: 'Hon. R. Alvarez', phase: 'Discovery', color: COLORS[0],
+    timeline: [
+      ev(-210, 'Complaint filed', 'Pleadings', 'filing'),
+      ev(-170, 'Answer and counterclaim filed', 'Pleadings', 'filing'),
+      ev(-149, 'Answer to counterclaim', 'Pleadings', 'deadline'),
+      ev(-140, 'Rule 26(f) conference', 'Discovery', 'hearing'),
+      ev(-126, 'Initial disclosures due', 'Discovery', 'deadline', { source: 'Scheduling Order ¶2' }),
+      ev(-30, 'Deadline to amend pleadings', 'Discovery', 'deadline', { source: 'Scheduling Order ¶3' }),
+      ev(6, 'Second-level privilege review complete', 'Discovery', 'deadline', { owner: 'Priya' }),
+      ev(9, 'Substantial completion of document production', 'Discovery', 'deadline', { flag: true, owner: 'Sam', source: 'Amended Scheduling Order ¶1', history: [{ at: at(12), from: d(-5), to: d(9) }] }),
+      ev(16, 'Deposition of Marcus Hale (Pinecrest COO)', 'Discovery', 'hearing', { owner: 'Jordan' }),
+      ev(23, 'Privilege logs exchanged', 'Discovery', 'deadline', { owner: 'Priya' }),
+      ev(68, 'Fact discovery closes', 'Discovery', 'deadline', { flag: true, source: 'Amended Scheduling Order ¶2', history: [{ at: at(12), from: d(40), to: d(68) }] }),
+      ev(96, 'Opening expert reports due', 'Discovery', 'deadline'),
+      ev(124, 'Rebuttal expert reports due', 'Discovery', 'deadline'),
+      ev(152, 'Expert discovery closes', 'Discovery', 'deadline'),
+      ev(180, 'Summary judgment motions due', 'Dispositive motions', 'deadline'),
+      ev(null, 'Final pretrial conference', 'Trial', 'hearing'),
+      ev(null, 'Trial begins', 'Trial', 'hearing'),
+    ],
+    issues: [
+      { id: id(), text: 'Pinecrest’s production is missing the March temperature logs', flag: true, done: false, notes: 'See the “Temperature log gaps” dispute.' },
+      { id: id(), text: 'Client wants a settlement read before the Hale deposition', flag: false, done: false, notes: '' },
+      { id: id(), text: 'Confirm the court reporter for the Hale deposition', flag: false, done: true, notes: '' },
+    ],
+    assignments: [
+      { id: id(), text: 'Second-level privilege calls on the custodian set', who: 'Priya', due: d(6), done: false, notes: '' },
+      { id: id(), text: 'Hale deposition outline, first draft', who: 'Jordan', due: d(10), done: false, notes: '' },
+      { id: id(), text: 'Damages model inputs to the expert', who: 'Jordan', due: d(30), done: false, notes: '' },
+    ],
+    putoff: [{ id: id(), text: 'Third-party subpoena to the refrigeration vendor', until: d(30), notes: 'Wait until we see the temperature logs.' }],
+    players: [
+      { id: id(), name: 'Dana Whitfield', side: 'ours', org: 'Calloway Foods', role: 'VP Supply Chain; negotiated and signed the services agreement', notes: 'Strong witness. Prep early on the 2024 renewal emails.', link: '' },
+      { id: id(), name: 'Marcus Hale', side: 'theirs', org: 'Pinecrest Logistics', role: 'COO; ran the depot that stored our goods', notes: 'Wrote the “running warm” email.', link: '' },
+      { id: id(), name: 'Arctic Unit Services', side: 'third', org: '', role: 'Serviced the depot’s refrigeration units', notes: 'Possible subpoena target.', link: '' },
+      { id: id(), name: 'Hon. R. Alvarez', side: 'court', org: '', role: 'District judge; individual rules require a letter before any discovery motion', notes: '', link: '' },
+    ],
+    hotdocs: [
+      { id: id(), title: 'Services agreement §7.2: temperature warranty', date: d(-900), ref: 'CAL-000112', why: 'Pinecrest promised to hold goods at 34–38°F with no exception for equipment failure', tags: 'liability, contract', link: '' },
+      { id: id(), title: 'Hale email: “units 4 and 9 have been running warm for a week”', date: d(-260), ref: 'PIN-0048813', why: 'Notice before the spoilage; forwarded to four supervisors', tags: 'liability, depo', link: '' },
+      { id: id(), title: 'Depot maintenance log, February to March', date: d(-250), ref: 'PIN-0051002', why: 'Shows repair tickets opened and never closed', tags: 'liability', link: '' },
+      { id: id(), title: 'Calloway insurance claim notice', date: d(-235), ref: 'CAL-002201', why: 'Our first damages number; check it against the expert model', tags: 'damages', link: '' },
+      { id: id(), title: 'Pinecrest invoice ledger', date: d(-200), ref: 'PIN-0060140', why: 'Basis for their unpaid-invoice counterclaim', tags: 'counterclaim, damages', link: '' },
+    ],
+    team: [
+      { id: id(), name: 'Jordan Lee', role: 'Senior associate', doing: 'Depositions, experts, day-to-day with O.C.' },
+      { id: id(), name: 'Priya Nair', role: 'Associate', doing: 'Document review, privilege, ESI' },
+      { id: id(), name: 'Sam Ortiz', role: 'Paralegal', doing: 'Productions, calendar, deposition logistics' },
+    ],
+    claims: [
+      { id: id(), side: 'ours', kind: 'claim', name: 'Breach of contract', status: 'Live', notes: '' },
+      { id: id(), side: 'ours', kind: 'claim', name: 'Breach of express warranty', status: 'Live', notes: '' },
+      { id: id(), side: 'ours', kind: 'claim', name: 'Negligence', status: 'Dismissed', notes: 'Dismissed on the motion to dismiss; not pursuing.' },
+      { id: id(), side: 'theirs', kind: 'counter', name: 'Unpaid invoices (breach of contract)', status: 'Live', notes: 'About $410k; largely offsets if we win on liability.' },
+    ],
+    theory: {
+      weWin: 'Pinecrest promised to keep our goods cold, its own people knew the units were failing, and it kept loading them anyway',
+      theyLose: 'their force majeure defense needs something outside their control, and a known equipment failure isn’t that',
+      themes: ['They knew and kept shipping', 'A promise about temperature is a promise about safety', 'Our losses are in their own records'],
+    },
+  }));
+
+  /* Case B: a motion to dismiss being briefed */
+  const b = fixCase(mk({
+    type: 'case', name: 'Fairhaven Pension Fund v. Quillon Solar', short: 'Quillon', client: 'Quillon Solar, Inc.', adverse: 'Fairhaven Pension Fund (lead plaintiff)', oc: 'Strand Whitaker LLP',
+    court: 'D. Del.', caseNo: '1:26-cv-00918', judge: 'Hon. M. Okafor', phase: 'Pleadings', color: COLORS[1],
+    timeline: [
+      ev(-120, 'Complaint filed', 'Pleadings', 'filing'),
+      ev(-75, 'Lead plaintiff appointed', 'Pleadings', 'event'),
+      ev(-40, 'Amended complaint filed', 'Pleadings', 'filing'),
+      ev(-10, 'Motion to dismiss filed', 'Pleadings', 'filing'),
+      ev(18, 'Opposition to motion to dismiss due', 'Pleadings', 'deadline', { source: 'Stipulated briefing schedule', history: [{ at: at(5), from: d(4), to: d(18) }] }),
+      ev(39, 'Reply in support of motion to dismiss due', 'Pleadings', 'deadline', { flag: true, owner: 'Elena', source: 'Stipulated briefing schedule' }),
+      ev(null, 'Oral argument on motion to dismiss', 'Pleadings', 'hearing'),
+    ],
+    issues: [
+      { id: id(), text: 'Two confidential witnesses in the complaint: work out who they are', flag: true, done: false, notes: '' },
+      { id: id(), text: 'D&O carrier wants an updated defense budget', flag: false, done: false, notes: '' },
+    ],
+    assignments: [{ id: id(), text: 'Reply brief outline and research memo', who: 'Elena', due: d(24), done: false, notes: '' }],
+    putoff: [{ id: id(), text: 'Talk to the client about a mediation window', until: d(45), notes: 'After the opposition is in.' }],
+    players: [
+      { id: id(), name: 'Rina Castell', side: 'ours', org: 'Quillon Solar', role: 'CFO; signed the challenged statements', notes: '', link: '' },
+      { id: id(), name: 'CW-1', side: 'theirs', org: '', role: 'Former project engineer cited in the complaint', notes: 'No apparent contact with the executives who spoke.', link: '' },
+      { id: id(), name: 'Hon. M. Okafor', side: 'court', org: '', role: 'District judge', notes: '', link: '' },
+    ],
+    hotdocs: [
+      { id: id(), title: 'Q3 earnings call transcript', date: d(-400), ref: 'Compl. Ex. 4', why: 'The guidance statements they challenge, and the cautionary language right before them', tags: 'statements, safe harbor', link: '' },
+      { id: id(), title: '10-K risk factors on plant delays', date: d(-430), ref: 'Compl. Ex. 2', why: 'The delay risk was disclosed in plain terms', tags: 'safe harbor', link: '' },
+    ],
+    team: [
+      { id: id(), name: 'Elena Park', role: 'Associate', doing: 'Reply brief research and drafting' },
+      { id: id(), name: 'Sam Ortiz', role: 'Paralegal', doing: 'Cite-checking, exhibits' },
+    ],
+    claims: [
+      { id: id(), side: 'theirs', kind: 'claim', name: 'Securities fraud: Section 10(b) and Rule 10b-5', status: 'Live', notes: '' },
+      { id: id(), side: 'theirs', kind: 'claim', name: 'Control person liability: Section 20(a)', status: 'Live', notes: '' },
+    ],
+    theory: {
+      weWin: 'the statements were forward-looking and came with specific cautionary language',
+      theyLose: 'the complaint never connects its confidential witnesses to anyone who made the statements',
+      themes: ['Hindsight isn’t fraud', 'The risks were disclosed'],
+    },
+  }));
+
+  /* Matter C: pre-suit, lighter tracker */
+  const c = fixCase(mk({
+    type: 'matter', name: 'Tessaro Robotics: supplier warranty', short: 'Tessaro', client: 'Tessaro Robotics', adverse: 'Kestrel Motion Components', oc: 'Kestrel in-house (K. Lindqvist)',
+    phase: 'Pre-suit', color: COLORS[2], sections: [...MATTER_SECTIONS],
+    timeline: [
+      ev(-30, 'Notice of breach sent', 'Pre-suit', 'letter'),
+      ev(5, 'Kestrel’s response to the notice due', 'Pre-suit', 'deadline', { flag: true }),
+      ev(75, 'Tolling agreement expires', 'Pre-suit', 'deadline', { flag: true, source: 'Tolling agreement §2' }),
+      ev(null, 'Settlement call with Kestrel', 'Pre-suit', 'hearing'),
+    ],
+    issues: [{ id: id(), text: 'Put a number on replacing the 1,400 recalled actuators', flag: true, done: false, notes: '' }],
+    assignments: [{ id: id(), text: 'Pull installation dates for every recalled unit', who: 'Client (Omar)', due: d(12), done: false, notes: '' }],
+    putoff: [],
+    players: [
+      { id: id(), name: 'Omar Haddad', side: 'ours', org: 'Tessaro Robotics', role: 'Head of Procurement', notes: '', link: '' },
+      { id: id(), name: 'K. Lindqvist', side: 'theirs', org: 'Kestrel Motion Components', role: 'General counsel', notes: '', link: '' },
+    ],
+    hotdocs: [{ id: id(), title: 'Supply agreement §9.1: warranty', date: d(-700), ref: 'TES-0001', why: '“24 months from installation” in the signed version', tags: 'warranty', link: '' }],
+    team: [{ id: id(), name: 'Jordan Lee', role: 'Senior associate', doing: 'Notice letter and damages' }],
+  }));
+  out.cases.push(a, b, c);
+
+  /* Disputes and their exchanges */
+  const dispute = (cs, o, moves = []) => {
+    const x = mk({ caseId: cs.id, relatedIds: [], combined: [], stage: 'Brewing', pushedBy: 'they', nextStep: '', resolvedHow: '', resolvedOn: '', ...o });
+    out.disputes.push(x);
+    moves.forEach(([party, medium, n, position, support, addressed, addressedNote, sourceTitle, sourceText], i) =>
+      out.exchanges.push(mk({ disputeId: x.id, party, medium, date: d(n), position, support, addressed: i ? addressed : '', addressedNote: i ? addressedNote : '', sourceTitle, sourceLink: '', sourceText, createdAt: at(-n) })));
+    return x;
+  };
+  const esi = dispute(a, {
+    title: 'ESI custodians', stage: 'Meet & confer',
+    fightingOver: 'how many Pinecrest custodians they have to search',
+    weThink: 'the six depot supervisors who handled our shipments are core custodians',
+    theyThink: 'three executives are enough and the supervisors are duplicative',
+    pushedBy: 'they', why: 'the supervisors’ emails are where the warm-unit complaints are, and that’s the heart of our case',
+    nextStep: 'Answer their hit-report email with a date-range compromise',
+  }, [
+    ['we', 'Letter', -40, 'Proposed nine custodians, including the six depot supervisors, for January to June of the spoilage year.',
+      ['Supervisors signed the daily temperature checklists', 'Hale’s “running warm” email (PIN-0048813) went to four of them'], '', '',
+      'Our letter to Hollis Reyna re ESI custodians',
+      'Counsel: Further to the Rule 26(f) conference, we propose the nine custodians listed in Appendix A, including the six depot supervisors responsible for the Calloway account…'],
+    ['they', 'Letter', -26, 'Agreed to search three executives only. Says the supervisors are cumulative and searching them is disproportionate.',
+      ['Proportionality under Rule 26(b)(1)', 'Estimates 1.2 million more documents'], 'partly', 'Argued burden, but said nothing about the forwarded Hale email',
+      'Letter from O.C. (A. Reyna)',
+      'We do not agree that the depot supervisors are appropriate custodians. Their communications will be largely duplicative of the executives’ and would add an estimated 1.2 million documents…'],
+    ['we', 'Meet & confer', -14, 'Offered to drop to four supervisors if Pinecrest runs hit reports first.',
+      ['Hit reports would test their 1.2 million estimate'], 'yes', 'Answered the burden point with a smaller set and a way to measure it',
+      'M&C notes (Jordan)',
+      'Call with A. Reyna and one associate, 40 min. We offered four supervisors (names in the follow-up email) conditional on hit reports. They will take it back to the client.'],
+    ['they', 'Email', -9, 'Will run hit reports for two supervisors only, and won’t commit to producing from them.',
+      ['Says the other two left the company in 2025'], 'partly', 'Engaged on the hit reports, but ignored the date-range point',
+      'Email from O.C. re hit reports',
+      'Following our call, Pinecrest will run the agreed search terms over the mailboxes of two supervisors and share hit counts. This is without prejudice to our position that…'],
+  ]);
+  dispute(a, {
+    title: 'Privilege log format', stage: 'Resolved', pushedBy: 'they',
+    fightingOver: 'whether privilege logs can be categorical',
+    weThink: 'categorical logs are fine only for post-complaint communications with outside counsel',
+    theyThink: 'everything should be logged by category to save time',
+    why: 'they have a lot of in-house legal traffic about the spoilage and would rather not itemize it',
+    resolvedHow: 'Agreed: categorical logs for post-complaint communications with outside counsel, document by document for everything else. Confirmed by email.', resolvedOn: d(-45),
+  }, [
+    ['they', 'Email', -70, 'Proposed categorical privilege logs for all withheld documents.', ['Cites the volume of in-house legal emails'], '', '', 'Email from O.C. re privilege logs', ''],
+    ['we', 'Letter', -60, 'Categorical only for post-complaint communications with outside counsel; everything else document by document.', ['Local practice and the judge’s rules expect itemized logs'], 'yes', 'Accepted the volume concern for the one category where it’s real', 'Our letter re privilege logs', ''],
+    ['they', 'Email', -45, 'Agreed to our proposal.', [], 'yes', '', 'Email from O.C. confirming', ''],
+  ]);
+  const logs = dispute(a, {
+    title: 'Temperature log gaps', stage: 'Brewing', pushedBy: 'we',
+    fightingOver: 'the missing March temperature logs', weThink: 'Pinecrest had to keep them and has to produce them or explain why it can’t',
+    theyThink: '', why: '', nextStep: 'Decide whether to raise it in the next ESI letter or on its own',
+  });
+  esi.relatedIds = [logs.id]; logs.relatedIds = [esi.id];
+  dispute(b, {
+    title: 'Preservation scope', stage: 'Meet & confer', pushedBy: 'they',
+    fightingOver: 'how far back Quillon’s preservation obligations reach',
+    weThink: 'preserving from the start of the class period is enough',
+    theyThink: 'it should reach back two years earlier, to when the plant project began',
+    why: 'they want material for a broader scheme theory that isn’t in the complaint',
+    nextStep: 'Wait for their response; they owe us one',
+  }, [
+    ['they', 'Letter', -20, 'Demanded preservation from the start of the plant project, two years before the class period.', ['Says pre-class-period planning documents bear on scienter'], '', '', 'Preservation letter from Strand Whitaker', ''],
+    ['we', 'Letter', -12, 'Confirmed preservation from the start of the class period. Offered to keep the project’s board materials from the earlier period.', ['Their scienter theory starts with the class period statements'], 'yes', 'Gave them the earlier board materials, their best example', 'Our response re preservation', ''],
+  ]);
+  dispute(c, {
+    title: 'When the warranty starts', stage: 'Brewing', pushedBy: 'they',
+    fightingOver: 'whether the 24-month warranty runs from shipment or from installation',
+    weThink: 'it runs from installation, as §9.1 of the signed agreement says',
+    theyThink: 'it runs from shipment, so most units are out of warranty',
+    why: 'counting from shipment knocks out about 60% of the claim',
+    nextStep: 'Reply with the signed §9.1 and the installation records',
+  }, [
+    ['we', 'Letter', -30, 'Gave notice of breach for 1,400 failed actuators, all within 24 months of installation.', ['Supply agreement §9.1', 'Installation records for the first 600 units'], '', '', 'Notice of breach letter', ''],
+    ['they', 'Email', -18, 'Says the warranty runs from shipment, so most units fall outside it, and offers to discuss the rest.', ['Points to the shipment-date wording in the purchase orders'], 'partly', 'Relies on the purchase orders; never mentions §9.1', 'Email from K. Lindqvist', ''],
+  ]);
+
+  /* Home page lists */
+  const t = (text, cs, o = {}) => out.topics.push(mk({ text, caseId: cs ? cs.id : '', done: false, notes: '', ...o }));
+  t('Who covers the Hale deposition if Jordan is pulled onto the Quillon reply?', a);
+  t('Split the Quillon reply sections', b);
+  t('Do we recommend filing before the Tessaro tolling agreement runs out?', c);
+  t('Panel pitch for the regional grocers’ association', null);
+  out.travel.push(
+    mk({ who: 'me', title: 'Newark: Hale deposition', start: d(15), end: d(16), notes: '' }),
+    mk({ who: 'partner', title: 'Austin: litigation conference', start: d(6), end: d(8), notes: '' }),
+    mk({ who: 'both', title: 'Firm retreat', start: d(33), end: d(34), notes: '' }));
+  out.solo.push(
+    mk({ who: 'me', name: 'Halvorsen Marine arbitration', load: 'moderate', until: d(60), notes: 'Hearing prep picks up next month.' }),
+    mk({ who: 'me', name: 'Pro bono asylum matter', load: 'light', until: '', notes: '' }),
+    mk({ who: 'partner', name: 'Internal investigation for a hospital client', load: 'heavy', until: d(40), notes: 'Interviews most days.' }),
+    mk({ who: 'partner', name: 'Board training on litigation holds', load: 'light', until: d(20), notes: '' }));
+  out.nonclient.push(
+    mk({ title: 'Article on cold-chain contract disputes', category: 'Business development', who: 'me', due: d(30), done: false, notes: '' }),
+    mk({ title: 'Lunch with the GC at a regional grocer', category: 'Business development', who: 'partner', due: d(11), done: false, notes: '' }),
+    mk({ title: 'CLE: privilege and AI tools', category: 'Research & training', who: 'both', due: d(20), done: false, notes: '' }),
+    mk({ title: 'Evidence class, week 6 slides', category: 'Teaching', who: 'partner', due: d(3), done: false, notes: '' }));
+  out.staffing.push(
+    mk({ text: 'Need a second-year for Calloway expert discovery from February', caseId: a.id, status: 'open', notes: '' }),
+    mk({ text: 'Paralegal help for the Quillon reply cite-check', caseId: b.id, status: 'open', notes: '' }),
+    mk({ text: 'No associate on Tessaro yet if it turns into a lawsuit', caseId: c.id, status: 'open', notes: '' }));
+  return out;
+}
+function addSample() {
+  const smp = sampleData();
+  for (const coll of COLLS) S[coll].push(...smp[coll]);
+}
+
+/* =====================================================================
+   Claude prompts
+   ===================================================================== */
+const cleanStr = (v, n = 2000) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+const cleanList = (v, n = 8) => Array.isArray(v) ? v.map(x => cleanStr(x, 400)).filter(Boolean).slice(0, n) : [];
+function caseContext(c) {
+  return [`We represent ${c.client || 'our client'} in ${c.name}.`, c.oc && `Opposing counsel (O.C.): ${c.oc}.`, `Our team: ${people(c).join(', ')}.`].filter(Boolean).join(' ');
+}
+async function draftExchange(d, text) {
+  const c = caseById(d.caseId) || fixCase({}), xs = exchangesOf(d.id), last = xs.at(-1);
+  const prompt = `You’re filling in one move for a dispute tracker that two litigators use. Read the pasted email, letter or meet-and-confer notes and summarize the move it records.
+
+${caseContext(c)}
+Dispute: ${d.title}. ${summaryText(d)}
+${last ? `Previous move: ${last.party === 'we' ? 'we' : 'they'} (${last.medium}, ${last.date || 'undated'}): ${last.position || '(no summary)'}` : 'This is the first move in the dispute.'}
+Today is ${today()}.
+
+Return only a JSON object with these keys:
+- "party": "we" if our side sent or said it, "they" if opposing counsel did.
+- "medium": one of ${MEDIA.map(m => `"${m}"`).join(', ')}.
+- "date": the date of the email or letter as "YYYY-MM-DD", or "" if it isn’t shown.
+- "position": one or two plain-English sentences stating the position taken.
+- "support": up to five short strings, each a fact, document or authority it relies on.
+- "addressed": ${last ? '"yes", "partly" or "no": whether it deals with the points in the previous move.' : '"" (this is the first move).'}
+- "addressedNote": ${last ? 'one short phrase on how it did or didn’t.' : '"".'}
+- "sourceTitle": a short label, such as "Email from J. Smith (O.C.)".
+Use only what the paste says. Leave a field as "" (or [] for support) when the paste doesn’t answer it. Don’t invent names, dates or authority.
+
+<paste>
+${text.slice(0, 60000)}
+</paste>`;
+  const r = await AI.json(prompt, {});
+  return {
+    party: r?.party === 'we' ? 'we' : r?.party === 'they' ? 'they' : undefined,
+    medium: MEDIA.includes(r?.medium) ? r.medium : undefined,
+    date: isYmd(r?.date) ? r.date : undefined,
+    position: cleanStr(r?.position), support: cleanList(r?.support),
+    addressed: ['yes', 'partly', 'no'].includes(r?.addressed) && last ? r.addressed : '',
+    addressedNote: last ? cleanStr(r?.addressedNote, 400) : '',
+    sourceTitle: cleanStr(r?.sourceTitle, 200), sourceText: text,
+  };
+}
+async function draftSummaryAI(d) {
+  const c = caseById(d.caseId) || fixCase({}), xs = exchangesOf(d.id);
+  const moves = xs.map((x, i) => `${i === 0 ? 'Start' : ordinal(i) + ' response'}: ${x.party === 'we' ? 'We' : 'They'}, ${x.medium}, ${x.date || 'undated'}. ${x.position || ''}${x.support?.length ? ' Support: ' + x.support.join('; ') + '.' : ''}${x.sourceText ? '\nSource text: ' + x.sourceText.slice(0, 4000) : ''}`).join('\n\n');
+  const prompt = `Two litigators keep a plain-English summary for each dispute with opposing counsel. It reads:
+“We’re fighting with O.C. over [fightingOver]. We think [weThink]; they think [theyThink]. We think [we’re/they’re] pushing this because [why].”
+
+${caseContext(c)}
+Dispute: ${d.title}
+Current summary: ${summaryText(d)}
+
+The moves so far:
+${moves.slice(0, 80000)}
+
+Return only a JSON object with "fightingOver", "weThink", "theyThink", "pushedBy" ("we" or "they": who’s driving the fight) and "why" (the likely strategic reason). Each text value is a short lowercase phrase that fits its blank in the sentence, with no final period. Base it only on the moves above; keep a current value if the moves don’t change it.`;
+  const r = await AI.json(prompt, {});
+  const o = {};
+  for (const k of ['fightingOver', 'weThink', 'theyThink', 'why']) { const v = cleanStr(r?.[k], 600); if (v) o[k] = v; }
+  if (r?.pushedBy === 'we' || r?.pushedBy === 'they') o.pushedBy = r.pushedBy;
+  return o;
+}
+async function schedFromAI(c, text, images) {
+  const prompt = `Pull every specific date out of this court schedule, docket or email for ${c.name}${c.court ? ' (' + c.court + ')' : ''}. ${images.length ? 'Screenshots are attached. ' : ''}Today is ${today()}.
+
+Return only a JSON object: {"dates": [{"date": "YYYY-MM-DD", "title": "...", "phase": "...", "kind": "..."}]}
+- title: what happens or is due, in plain English, under 90 characters, e.g. "Opposition to motion to dismiss due".
+- phase: one of ${PHASES.map(p => `"${p}"`).join(', ')}.
+- kind: one of ${KINDS.map(k => `"${k[0]}"`).join(', ')}.
+- If a year is missing, use the next time that date comes around.
+- Skip anything without a specific calendar date (like “30 days after the ruling”). Don’t invent dates.
+${text.trim() ? `\n<schedule>\n${text.slice(0, 60000)}\n</schedule>` : ''}`;
+  const r = await AI.json(prompt, images.length ? { images } : {});
+  return cleanRows(Array.isArray(r) ? r : r?.dates, c);
+}
+const normTitle = s => String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').split(' ').filter(w => w && !['the', 'a', 'an', 'of', 'due', 'deadline', 'for', 'to', 'on', 'date'].includes(w)).join(' ');
+function matchRows(c, rows) {
+  for (const r of rows) {
+    const n = normTitle(r.title), e = n && c.timeline.find(x => normTitle(x.title) === n);
+    if (!e) continue;
+    if (e.date === r.date) { r.same = true; r.on = false; }
+    else { r.matchId = e.id; r.matchFrom = e.date; r.matchTitle = e.title; }
+  }
+  return rows;
+}
+
+/* =====================================================================
+   Actions
+   ===================================================================== */
+const ACT = {
+  edit: el => openForm(el.dataset.form, { ...el.dataset }),
+  clearTopics: () => { S.topics = S.topics.filter(x => !x.done); commit(); },
+  clearColl: el => { const k = el.dataset.coll; S[k] = S[k].filter(x => k === 'staffing' ? x.status !== 'resolved' : !x.done); commit(); },
+  clearDone: el => { const c = caseById(el.dataset.cid); if (!c) return; c[el.dataset.sub] = c[el.dataset.sub].filter(x => !x.done); commit(); },
+  pickUp: el => {
+    const c = caseById(el.dataset.cid), p = c?.putoff.find(x => x.id === el.dataset.id); if (!p) return;
+    c.putoff = c.putoff.filter(x => x !== p);
+    c.issues.push({ id: uid(), text: p.text, flag: false, done: false, notes: p.notes || '', createdAt: nowIso() });
+    commit(); toast('Moved to live issues');
+  },
+  copyCase: el => { const c = caseById(el.dataset.id); if (c) copyText(caseMarkdown(c), 'Copied. Paste it into a Claude chat and ask away.'); },
+  ask: el => { if (AI) openAsk(el.dataset.id); },
+  askStop: () => ask.ctl?.abort(),
+  askSugg: el => askClaude(el.dataset.v),
+  schedOpen: el => openSched(el.dataset.cid),
+  schedParse: () => {
+    const c = caseById(sched.cid); if (!c) return;
+    sched.text = $('#sched-text')?.value || '';
+    const rows = [];
+    for (const line of sched.text.split(/\r?\n/)) {
+      const l = line.trim(); if (!l) continue;
+      const f = findDate(l); if (!f) continue;
+      const title = (f.rest || l).slice(0, 200);
+      rows.push({ on: true, date: f.date, title, phase: guessPhase(title, c.phase), kind: guessKind(title) });
+    }
+    if (!rows.length) { sched.note = AI ? 'No dates found. Put one date per line, or let Claude read it.' : 'No dates found. Put one date per line, like “3/14/2027 Opposition due”.'; renderSched(); return; }
+    sched.note = ''; sched.rows = matchRows(c, rows); renderSched();
+  },
+  schedAI: async () => {
+    const c = caseById(sched.cid); if (!c || !AI || sched.busy) return;
+    sched.text = $('#sched-text')?.value || '';
+    if (!sched.text.trim() && !sched.images.length) { toast('Paste the schedule or add a screenshot first'); return; }
+    sched.busy = true; sched.note = ''; renderSched();
+    try {
+      const rows = await schedFromAI(c, sched.text, sched.images);
+      if (rows.length) sched.rows = matchRows(c, rows); else sched.note = 'Claude didn’t find any specific dates in that.';
+    } catch (e) { aiError(e); }
+    finally { sched.busy = false; if (cur?.custom === 'sched') renderSched(); }
+  },
+  schedBack: () => { sched.rows = []; renderSched(); },
+  schedAdd: () => {
+    const c = caseById(sched.cid); if (!c) return;
+    let added = 0, moved = 0;
+    for (const r of sched.rows.filter(x => x.on && isYmd(x.date) && x.title.trim())) {
+      const e = r.matchId && c.timeline.find(x => x.id === r.matchId);
+      if (e) { if (e.date !== r.date) { if (e.date) e.history = [...(e.history || []), { at: nowIso(), from: e.date, to: r.date }]; e.date = r.date; e.updatedAt = nowIso(); moved++; } }
+      else { c.timeline.push(newEvent({ date: r.date, title: r.title.trim(), phase: r.phase, kind: r.kind, source: 'Pasted schedule' })); added++; }
+    }
+    closeDlg(); commit();
+    toast([added && `Added ${plural(added, 'date')}`, moved && `moved ${plural(moved, 'date')}`].filter(Boolean).join(', ') || 'Nothing to add');
+  },
+  xscroll: el => { const r = $('.xrow', main); if (r) r.scrollBy({ left: +el.dataset.dir * ((r.querySelector('.xcol')?.offsetWidth || 300) + 14), behavior: 'smooth' }); },
+  draftX: async el => {
+    const d = S.disputes.find(x => x.id === el.dataset.did); if (!d || !AI) return;
+    const key = 'paste-' + d.id, text = ($('#' + key)?.value ?? drafts[key] ?? '').trim();
+    if (text.length < 15) { toast('Paste the email, letter or notes first'); $('#' + key)?.focus(); return; }
+    aiBusy['x-' + d.id] = true; render();
+    try {
+      const o = await draftExchange(d, text);
+      if (route.name === 'dispute' && route.id === d.id && !dlg.open) openForm('exchange', { did: d.id }, Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)), { clearDraft: key, note: 'Claude drafted this from your paste. Check it before you save.' });
+    } catch (e) { aiError(e); }
+    finally { delete aiBusy['x-' + d.id]; scheduleRender(); }
+  },
+  addX: el => {
+    const d = S.disputes.find(x => x.id === el.dataset.did); if (!d) return;
+    const key = 'paste-' + d.id, text = ($('#' + key)?.value ?? drafts[key] ?? '').trim();
+    openForm('exchange', { did: d.id }, text ? { sourceText: text } : {}, { clearDraft: key });
+  },
+  draftSummary: async el => {
+    const d = S.disputes.find(x => x.id === el.dataset.id); if (!d || !AI) return;
+    aiBusy['s-' + d.id] = true; render();
+    try {
+      const o = await draftSummaryAI(d);
+      if (!Object.keys(o).length) toast('Claude didn’t suggest any changes');
+      else if (route.name === 'dispute' && route.id === d.id && !dlg.open) openForm('dispute', { id: d.id }, o, { note: 'Claude drafted the plain-English summary from the moves so far. Check it before you save.' });
+    } catch (e) { aiError(e); }
+    finally { delete aiBusy['s-' + d.id]; scheduleRender(); }
+  },
+  setResolved: el => {
+    const d = S.disputes.find(x => x.id === route.id); if (!d) return;
+    if (el.dataset.v === 'yes') { if (d.stage !== 'Resolved') openForm('resolution', { id: d.id }); return; }
+    if (d.stage === 'Resolved') { d.stage = d.prevStage && d.prevStage !== 'Resolved' ? d.prevStage : 'Meet & confer'; d.updatedAt = nowIso(); commit(); }
+  },
+  calNav: el => {
+    const n = +el.dataset.d;
+    if (!n) { cal.month = today().slice(0, 7); cal.sel = today(); }
+    else { const [y, m] = cal.month.split('-').map(Number); cal.month = ymd(new Date(y, m - 1 + n, 1)).slice(0, 7); }
+    render();
+  },
+  calSel: el => {
+    cal.sel = el.dataset.v; if (cal.sel.slice(0, 7) !== cal.month) cal.month = cal.sel.slice(0, 7);
+    render();
+    if (innerWidth < 700) $('.grid.two .panel', main)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
+  calFilter: el => { cal.filter = el.dataset.v; render(); },
+  casesFilter: el => { casesFilter = el.dataset.v; render(); },
+  docsTag: el => { docsTag = el.dataset.v; render(); },
+  setup: el => {
+    S.settings.me = ($('#su-me')?.value ?? drafts['su-me'] ?? '').trim().slice(0, 60) || 'Me';
+    S.settings.partner = ($('#su-pt')?.value ?? drafts['su-pt'] ?? '').trim().slice(0, 60) || 'Partner';
+    S.settings.startedAt = nowIso();
+    if (el.dataset.mode === 'sample' && !hasSample()) addSample();
+    delete drafts['su-me']; delete drafts['su-pt'];
+    commit();
+    if (el.dataset.mode === 'empty') toast('Start with Cases → New case or matter');
+  },
+  exportData: async () => {
+    const ok = await saveFile(`case-board-backup-${today()}.json`, backupText());
+    if (ok) { S.settings.lastBackup = nowIso(); commit(); toast('Backup saved'); }
+  },
+  copyData: async () => { if (await copyText(backupText(), 'Backup copied. Paste it somewhere safe.')) { S.settings.lastBackup = nowIso(); commit(); } },
+  importPaste: () => openForm('importPaste'),
+  loadSample: () => { if (hasSample()) return; addSample(); S.settings.startedAt ||= nowIso(); commit(); toast('Sample cases added'); },
+  removeSample: async () => {
+    if (!await confirmDlg('Remove the sample cases, disputes and lists? Your own entries stay.', 'Remove')) return;
+    const cids = new Set(S.cases.filter(c => c.sample).map(c => c.id));
+    const dids = new Set(S.disputes.filter(d => d.sample || cids.has(d.caseId)).map(d => d.id));
+    for (const coll of COLLS) S[coll] = S[coll].filter(x => !x.sample);
+    S.disputes = S.disputes.filter(d => !dids.has(d.id));
+    S.exchanges = S.exchanges.filter(x => !dids.has(x.disputeId));
+    for (const x of [...S.topics, ...S.staffing]) if (cids.has(x.caseId)) x.caseId = '';
+    commit(); toast('Sample data removed');
+  },
+  eraseAll: async () => {
+    if (!await confirmDlg(store.mode === 'db' ? 'Erase every case, dispute and list on this board, for everyone it’s shared with? This can’t be undone.' : 'Erase every case, dispute and list on this device? This can’t be undone.', 'Erase everything')) return;
+    drafts['su-me'] = S.settings.me === 'Me' ? '' : S.settings.me; drafts['su-pt'] = S.settings.partner === 'Partner' ? '' : S.settings.partner;
+    S = blank();
+    commit();
+    if (location.hash && location.hash !== '#home') location.hash = 'home';
+  },
+  milestones: el => {
+    const c = caseById(el.dataset.cid); if (!c) return;
+    c.timeline.push(...MILESTONES[c.type === 'matter' ? 'matter' : 'case'].map(([title, phase, kind]) => newEvent({ title, phase, kind })));
+    commit(); toast('Added the standard milestones. Fill in dates as they’re set.');
+  },
+};
+
+const CHG = {
+  toggle: el => {
+    const { coll, cid, sub, id, field, on, off } = el.dataset;
+    const list = coll ? S[coll] : caseById(cid)?.[sub];
+    const it = list?.find(x => x.id === id); if (!it) return;
+    if (field) it[field] = el.checked ? on : off; else it.done = el.checked;
+    it.updatedAt = nowIso();
+    commit();
+  },
+  importFile: async el => {
+    const f = el.files?.[0]; el.value = '';
+    if (!f) return;
+    if (f.size > 30e6) { toast('That file is too big to be a backup'); return; }
+    const data = parseBackup(await f.text());
+    if (!data) { toast('That file isn’t a Case Board backup'); return; }
+    restore(data);
+  },
+};
+
+const QUICK = {
+  topic: (text, f) => { S.topics.push({ id: uid(), text, caseId: f.elements.c?.value || '', done: false, notes: '', createdAt: nowIso() }); return true; },
+  staffing: (text, f) => { S.staffing.push({ id: uid(), text, caseId: f.dataset.cid || f.elements.c?.value || '', status: 'open', notes: '', createdAt: nowIso() }); return true; },
+  issue: (text, f) => { const c = caseById(f.dataset.cid); if (!c) return false; c.issues.push({ id: uid(), text, flag: false, done: false, notes: '', createdAt: nowIso() }); return true; },
+  putoff: (text, f) => { const c = caseById(f.dataset.cid); if (!c) return false; c.putoff.push({ id: uid(), text, until: '', notes: '', createdAt: nowIso() }); return true; },
+  tl: (text, f) => {
+    const c = caseById(f.dataset.cid); if (!c) return false;
+    const m = findDate(text), title = (m?.rest || text).slice(0, 200);
+    c.timeline.push(newEvent({ date: m?.date || '', title, phase: guessPhase(title, c.phase), kind: guessKind(title) }));
+    toast(m ? `Added for ${fmtDow(m.date)}` : 'Added as not scheduled yet. Tap it to set a date.');
+    return true;
+  },
+  ask: text => { askClaude(text); return 'ask'; },
+};
+const LIVE = {
+  docs: el => { const c = caseById(el.dataset.cid), box = $('#docs-rows', main); if (c && box) box.innerHTML = docsRows(c).s; },
+};
+
+/* =====================================================================
+   Events
+   ===================================================================== */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const a = e.target.closest('a[href]');
+  if (a && el.contains(a) && a !== el) return;        // a link inside a clickable row opens the link
+  const fn = ACT[el.dataset.act]; if (!fn) return;
+  e.preventDefault();
+  fn(el, e);
+});
+document.addEventListener('change', e => {
+  const el = e.target.closest?.('[data-chg]');
+  if (el && CHG[el.dataset.chg]) CHG[el.dataset.chg](el, e);
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!main.contains(el)) return;
+  if (el.dataset.focus) drafts[el.dataset.focus] = el.value;
+  if (el.dataset.live && LIVE[el.dataset.live]) LIVE[el.dataset.live](el);
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-quick]');
+  if (!f) return;
+  e.preventDefault();
+  const inp = f.elements.t || f.elements.q, text = (inp?.value || '').trim();
+  if (!text) { inp?.focus(); return; }
+  const r = QUICK[f.dataset.quick]?.(text, f);
+  if (r === 'ask') { inp.value = ''; return; }
+  if (!r) return;
+  if (inp.dataset.focus) delete drafts[inp.dataset.focus];
+  inp.value = '';
+  commit();
+});
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('tr[data-act]')) { e.preventDefault(); t.click(); }
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && t.id === 'ask-q') { e.preventDefault(); t.form?.requestSubmit(); }
+});
+document.addEventListener('focusout', () => setTimeout(() => { if (deferRender && !typing()) scheduleRender(); }, 0));
+dlg.addEventListener('paste', e => {
+  if (cur?.custom !== 'sched' || !aiImages || sched.rows.length) return;
+  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (files.length) { e.preventDefault(); schedImages(files); }
+});
+addEventListener('hashchange', () => {
+  route = parseRoute();
+  if (dlg.open) closeDlg();
+  render();
+  scrollTo(0, 0); main.scrollTop = 0;
+});
+const flushNow = () => {
+  if (store.mode === 'local') { clearTimeout(localTimer); saveLocal(); }
+  else if (store.mode === 'db' && pending.size) { clearTimeout(flushTimer); flush(); }
+};
+addEventListener('pagehide', flushNow);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
+addEventListener('storage', e => {           // another tab on this device changed the board
+  if (store.mode !== 'local' || e.key !== LS_KEY || !e.newValue) return;
+  try { S = normalize(JSON.parse(e.newValue)); scheduleRender(); } catch { /* ignore */ }
+});
+
+/* =====================================================================
+   Home Screen app (GitHub Pages or any web host; never inside Claude)
+   ===================================================================== */
+function setupPwa() {
+  if (inClaude || !/^https?:$/.test(location.protocol)) return;
+  const link = (rel, href, type) => { const l = document.createElement('link'); l.rel = rel; l.href = href; if (type) l.type = type; document.head.append(l); };
+  link('manifest', 'manifest.webmanifest');
+  link('apple-touch-icon', 'icons/apple-touch-icon.png');
+  link('icon', 'icons/icon-192.png', 'image/png');
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1'))
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+/* ---------- boot (a new version of the artifact keeps what people were typing) ---------- */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => {
+  let form = null;
+  const f = dlg.open && cur?.spec ? $('form.sheet', dlg) : null;
+  if (f) try { form = { name: cur.name, args: cur.args, values: readForm(f, cur.spec.fields) }; } catch { form = null; }
+  return { drafts: { ...drafts }, form };
+});
+function boot(data) {
+  if (data && typeof data === 'object') {
+    for (const [k, v] of Object.entries(data.drafts || {})) if (typeof v === 'string') drafts[k] = v;
+    if (data.form?.name && FORMS[data.form.name]) restoreForm = data.form;
+  }
+  route = parseRoute();
+  setupPwa();
+  initCaps();
+  initStorage();
+}
+if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});
+</script>
+</body>
+</html>
